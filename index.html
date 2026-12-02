@@ -1098,4 +1098,84 @@ window.kiranaRequestNotificationPermission=async function(){
  if(oldSettings)V["Settings"]=()=>oldSettings()+'<div class="card mt"><span class="pill g">Data protection</span><h3>Shop backup</h3><p class="m">Creates a private Supabase Storage snapshot with a SHA-256 checksum. Download link expires after one hour.</p><button class="btn gr" onclick="kiranaCreateBackup()">Create secure backup</button><div id="kiranaBackupStatus" class="m mt"></div></div>';
 })();
 </script>
-<button id="kiranaInstall" type="button" aria-label="Install KiranaOS">↓ Install KiranaOS</button><script>(function(){let promptEvent=null;const b=document.getElementById("kiranaInstall");const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;if(standalone())return;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptEvent=e;b.classList.add("show")});window.addEventListener("appinstalled",()=>{b.classList.remove("show");promptEvent=null});if(/iphone|ipad|ipod/i.test(navigator.userAgent)){b.classList.add("show");b.textContent="＋ Add to Home Screen"}b.addEventListener("click",async()=>{if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice.outcome==="accepted")b.classList.remove("show");promptEvent=null}else if(/iphone|ipad|ipod/i.test(navigator.userAgent)){alert("Install KiranaOS: tap Share in Safari, then choose Add to Home Screen.");}else{alert("Open your browser menu and choose Install app or Add to Home screen.");}})})();</script></body></html>
+<button id="kiranaInstall" type="button" aria-label="Install KiranaOS">↓ Install KiranaOS</button><script>(function(){let promptEvent=null;const b=document.getElementById("kiranaInstall");const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;if(standalone())return;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptEvent=e;b.classList.add("show")});window.addEventListener("appinstalled",()=>{b.classList.remove("show");promptEvent=null});if(/iphone|ipad|ipod/i.test(navigator.userAgent)){b.classList.add("show");b.textContent="＋ Add to Home Screen"}b.addEventListener("click",async()=>{if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice.outcome==="accepted")b.classList.remove("show");promptEvent=null}else if(/iphone|ipad|ipod/i.test(navigator.userAgent)){alert("Install KiranaOS: tap Share in Safari, then choose Add to Home Screen.");}else{alert("Open your browser menu and choose Install app or Add to Home screen.");}})})();</script>
+<script>
+(function(){
+ const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+ let installPrompt=null,installed=false;
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function wall(){
+  if(standalone()||installed)return;
+  let el=document.getElementById("kiranaInstallWall");
+  if(!el){
+   el=document.createElement("div");el.id="kiranaInstallWall";
+   el.innerHTML='<div class="kiw-card"><div class="kiw-logo">▦</div><span class="pill g">KiranaOS app</span><h2>Install KiranaOS to open your shop</h2><p>For secure billing, barcode scanning, inventory and offline work, open KiranaOS from the installed app.</p><button id="kiwInstall" class="btn gr w">↓ Download / Install app</button><button id="kiwHow" class="btn g w mt">How to install</button><p class="kiw-note" id="kiwNote">Install the app, then open it from your home screen. Your shop login will be available inside the app.</p></div>';
+   document.body.appendChild(el);
+   document.getElementById("kiwInstall").onclick=async()=>{
+    if(installPrompt){installPrompt.prompt();const c=await installPrompt.userChoice;installPrompt=null;if(c.outcome==="accepted")document.getElementById("kiwNote").textContent="Installation started. After installation, open KiranaOS from your home screen.";return}
+    document.getElementById("kiwNote").textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?"On iPhone: open this page in Safari → tap Share → Add to Home Screen → Add. Then open the KiranaOS icon.":"Open Chrome menu (⋮) → Install app / Add to Home screen. If already installed, close this tab and open KiranaOS from your home screen.";
+   };
+   document.getElementById("kiwHow").onclick=()=>document.getElementById("kiwNote").textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?"Safari → Share → Add to Home Screen → Add. Reopen from the new home-screen icon.":"Chrome → menu (⋮) → Install app. Reopen from the new home-screen icon.";
+  }
+  el.style.display="flex";
+ }
+ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;const b=document.getElementById("kiwInstall");if(b)b.textContent="↓ Install KiranaOS";});
+ window.addEventListener("appinstalled",()=>{installed=true;const n=document.getElementById("kiwNote");if(n)n.textContent="KiranaOS installed. Close this browser tab and open the app from your home screen.";});
+ const oldEnter=window.enter,oldDemo=window.enterDemo;
+ window.enter=function(){if(!standalone()){wall();return}return oldEnter.apply(this,arguments)};
+ window.enterDemo=function(){if(!standalone()){wall();return}return oldDemo.apply(this,arguments)};
+ if(!standalone())wall();
+ window.addEventListener("pageshow",()=>{if(!standalone())wall()});
+ function compress(file){return new Promise((resolve,reject)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const sc=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?resolve(b):reject(Error("Image compression failed")),"image/webp",.78)};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Could not read image"))};im.src=u})}
+ async function photo(file){
+  const blob=await compress(file);
+  if(KIRANA_USER&&!KIRANA_DEMO&&kiranaClient&&kiranaClient.storage){
+   const sid=KIRANA_SHOP?.id||KIRANA_MEMBERSHIP?.shop_id||"shop",path=KIRANA_USER.id+"/"+sid+"/"+crypto.randomUUID()+".webp";
+   const up=await kiranaClient.storage.from("kirana-product-images").upload(path,blob,{contentType:"image/webp",upsert:true});
+   if(up.error)throw up.error;
+   return kiranaClient.storage.from("kirana-product-images").getPublicUrl(path).data.publicUrl;
+  }
+  return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});
+ }
+ function persist(){
+  try{PR.forEach(p=>{if(p&&p.bc)saveCustomPR(p)})}catch(e){}
+  try{kiranaQueueSave&&kiranaQueueSave()}catch(e){}
+  try{if(typeof kiranaSaveShop==="function")kiranaSaveShop().catch(e=>console.warn("Catalogue sync:",e.message))}catch(e){}
+ }
+ window.kiranaSaveProduct=async function(){
+  const val=id=>document.getElementById(id)?.value;
+  const n=(val("kpName")||"").trim(),brand=(val("kpBrand")||"").trim(),price=Number(val("kpPrice"))||0,cost=Number(val("kpCost"))||0,unit=val("kpUnit")||"pc";
+  let bc=(val("kpBarcode")||"").trim();const stock=Number(val("kpStock"))||0,min=Number(val("kpMin"))||0,category=(val("kpCategory")||"General").trim();
+  if(!n||price<=0)return toast("Enter product name and selling price","alert",0);
+  if(!bc)bc="LOOSE-"+n.toUpperCase().replace(/[^A-Z0-9]+/g,"-");
+  const index=PR.findIndex(p=>String(p.bc).toLowerCase()===bc.toLowerCase());
+  let img="";const file=document.getElementById("kpPhoto")?.files?.[0],status=document.getElementById("kpPhotoStatus");
+  if(file){try{if(status)status.textContent="Compressing and uploading photo…";img=await photo(file)}catch(e){if(status)status.textContent="Photo upload failed: "+e.message;return toast("Photo upload failed: "+e.message,"alert",0)}}
+  const old=index>=0?PR[index]:null,item={...(old||{}),n,brand,p:price,u:unit,st:unit==="kg"?Math.round(stock*1000):stock,mn:unit==="kg"?Math.round(min*1000):min,c:category,co:cost,ex:old?.ex??180,bc,img:img||old?.img||""};
+  if(index>=0)PR[index]=item;else PR.push(item);
+  persist();toast(index>=0?"Product updated":"Product saved","check",0);go("Products & Rates",1);
+ };
+ window.kiranaDeleteProduct=function(i){
+  if(ROLE!=="Owner")return toast("Only the owner can remove products","alert",0);
+  const p=PR[i];if(!p||!confirm("Remove "+p.n+" from the active catalogue? Past bills remain unchanged."))return;
+  PR.splice(i,1);persist();go("Products & Rates",1);toast("Product removed","check",0);
+ };
+ window.kiranaCaptureProductBarcode=function(){scanM({mode:"pick",onCode:c=>{const e=document.getElementById("kpBarcode");if(e)e.value=c;toast("Barcode captured: "+c,"barcode",0)}})};
+ const oldAdd=window.addProd;
+ window.addProd=function(){const r=oldAdd.apply(this,arguments);persist();return r};
+ const oldScanned=window.saveScannedNew;
+ window.saveScannedNew=function(){const r=oldScanned.apply(this,arguments);persist();return r};
+ V["Products & Rates"]=function(){
+  let cards=PR.map((p,i)=>'<div class="card" data-kp="'+esc([p.n,p.brand,p.bc,p.c].join(" ").toLowerCase())+'" style="padding:12px;box-shadow:none;border:1px solid var(--line)">'+(p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.n)+'" style="width:100%;height:110px;object-fit:cover;border-radius:12px;margin-bottom:8px">':'<div style="height:72px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:28px;margin-bottom:8px">▦</div>')+'<b>'+esc(p.n)+'</b><div class="m">'+esc(p.brand||p.c||"")+'</div><div class="m">'+esc(p.bc||"No barcode")+'</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><b class="up">'+inr(p.p)+(p.u==="kg"?"/kg":"/pc")+'</b>'+(ROLE==="Owner"?'<button class="btn d s" onclick="kiranaDeleteProduct('+i+')">Remove</button>':"")+'</div><div class="m">Stock: '+(p.u==="kg"?(Number(p.st||0)/1000).toFixed(2)+" kg":p.st+" pcs")+'</div></div>').join("");
+  return '<div class="hero g"><span class="pill g">Owner product menu</span><h2>Scan once. Save once. Find every time.</h2><p class="m">Saved barcode products are matched automatically on every later scan.</p></div><div class="card"><div class="chips" style="justify-content:space-between;align-items:center"><div><h3>Product catalogue · '+PR.length+' items</h3><div class="m">Search by name, company or barcode</div></div><span class="tag">Auto barcode match</span></div><input class="in mt" id="kpSearch" placeholder="Search products…" oninput="document.querySelectorAll(\\'[data-kp]\\').forEach(x=>x.style.display=x.dataset.kp.includes(this.value.toLowerCase())?\\'\\':\\'none\\')"><div class="grid mt">'+cards+'</div></div><div class="card mt"><h3>＋ Add / update product</h3><p class="m">Scan a barcode once, enter product details and save. Next scans will use the saved record.</p><div class="frm"><input class="in" id="kpName" placeholder="Product name (e.g. Toast 200g)"><input class="in" id="kpBrand" placeholder="Company / brand (e.g. Britannia)"><input class="in" id="kpBarcode" placeholder="Barcode (optional for loose items)"><button class="btn g" onclick="kiranaCaptureProductBarcode()">▦ Scan barcode</button><input class="in" id="kpPrice" type="number" min="0" step="0.01" placeholder="Selling price ₹"><input class="in" id="kpCost" type="number" min="0" step="0.01" placeholder="Purchase price ₹"><select class="in" id="kpUnit"><option value="pc">Per piece / packet</option><option value="kg">Loose by weight (price per kg)</option></select><input class="in" id="kpCategory" placeholder="Category (e.g. Staples)"><input class="in" id="kpStock" type="number" min="0" step="0.001" placeholder="Opening stock (pcs or kg)"><input class="in" id="kpMin" type="number" min="0" step="0.001" placeholder="Low-stock alert level (pcs or kg)"><label class="m">Product photo <input class="in" id="kpPhoto" type="file" accept="image/*" capture="environment"></label></div><div class="m" id="kpPhotoStatus">Photos are compressed before upload. JPG, PNG and WebP supported.</div><button class="btn gr w mt" onclick="kiranaSaveProduct()">Save product to owner menu</button></div>';
+ };
+})();
+</script>
+<style>
+#kiranaInstallWall{position:fixed;inset:0;z-index:1000000;background:rgba(7,24,18,.92);backdrop-filter:blur(14px);display:none;align-items:center;justify-content:center;padding:20px}
+.kiw-card{width:min(440px,100%);background:#fff;border-radius:26px;padding:26px;color:#15372c;box-shadow:0 28px 90px #0006;text-align:center}
+.kiw-logo{width:64px;height:64px;border-radius:20px;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(135deg,#0b3d2e,#16845c);color:#fff;font-size:34px}
+.kiw-card h2{font-size:25px;line-height:1.15;margin:12px 0}.kiw-card p{color:#63746d;font-size:13px}.kiw-note{padding:12px;border-radius:14px;background:#eef7f1}
+</style>
+
+</body></html>
