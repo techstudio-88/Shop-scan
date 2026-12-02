@@ -795,7 +795,7 @@ $("#faq").innerHTML=[["Kya internet chahiye?","The full version works offline an
 const io=new IntersectionObserver(e=>e.forEach(x=>x.isIntersecting&&x.target.classList.add("v")),{threshold:.1});document.querySelectorAll(".fcard,.dr").forEach(e=>io.observe(e));
 hyd();setRole("Owner");
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
 #authGate,#adminGate{position:fixed;inset:0;z-index:500;background:var(--bg);display:none;overflow:auto;padding:22px;align-items:center;justify-content:center}
 #authGate .authbox,#adminGate .authbox{width:min(520px,100%);background:var(--card);border:1px solid var(--line);border-radius:26px;padding:24px;box-shadow:var(--sh);animation:pop .35s both}
