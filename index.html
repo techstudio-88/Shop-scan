@@ -777,10 +777,18 @@ const ROLEIC={Owner:"shield","Stock Manager":"box",Cashier:"barcode",Delivery:"t
 const ALLOW={Cashier:/ayment|ill|Low stock|dhaar|order|Refund|approv/i,"Stock Manager":/tock|PO |Product|Expiry|received|Written|audit/i,Delivery:/rder|elivered|COD|Out for/i,Customer:/Your|your/};
 const _n0=notify;notify=function(t,i,s){const a=ALLOW[ROLE];if(a&&!a.test(t))return;_n0(t,i,s)};
 function buildNav(){let h="",s="";ROLES[ROLE].nav.forEach(([x,i,g])=>{if(g!=s){h+=`<div class="ns">${g}</div>`;s=g}const bd=x=="Approvals"&&S.appr.length?`<span class="bd">${S.appr.length}</span>`:"";h+=`<button data-n="${x}" onclick="go('${x}')">${ic(i)}<span>${x}</span>${bd}</button>`});$("#nav").innerHTML=h}
+function kiranaBrandHtml(html){
+ if(!KIRANA_SHOP||KIRANA_DEMO)return html;
+ const esc=v=>String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const shop=esc(KIRANA_SHOP.name||"KiranaOS Shop");
+ const owner=esc(KIRANA_SHOP.owner_name||KIRANA_MEMBERSHIP?.display_name||"Owner");
+ const location=esc(KIRANA_SHOP.location||"");
+ return html.replaceAll("Sharma Kirana",shop).replaceAll("Sharma ji",owner).replaceAll("Sharma Ji",owner).replaceAll("Sharma, ji",owner);
+}
 function go(n,fast){if(typeof stopScan==="function")stopScan();cur=n;$("#ttl").textContent=n;$("#eyb").textContent=ROLE;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.n==n));sb.classList.remove("open");
-if(fast){$("#v").innerHTML=V[n]();hyd($("#v"));return}
+if(fast){$("#v").innerHTML=kiranaBrandHtml(V[n]());hyd($("#v"));return}
 const b=$("#bar");b.style.transition="none";b.style.width="0";b.offsetWidth;b.style.transition="width .5s";b.style.width="85%";$("#v").innerHTML=`<div class="sk"></div><div class="sk" style="height:160px;animation-delay:.1s"></div><div class="sk"></div>`;
-setTimeout(()=>{$("#v").innerHTML=V[n]();hyd($("#v"));b.style.width="100%";setTimeout(()=>b.style.width="0",250);cnt();if(n=="Shop Qr")0;if(n=="Shop QR & Online")qrDraw("qrs","https://kirana.shop/sharma-sector5");scrollTo(0,0)},480)}
+setTimeout(()=>{$("#v").innerHTML=kiranaBrandHtml(V[n]());hyd($("#v"));b.style.width="100%";setTimeout(()=>b.style.width="0",250);cnt();if(n=="Shop Qr")0;if(n=="Shop QR & Online")qrDraw("qrs","https://kirana.shop/sharma-sector5");scrollTo(0,0)},480)}
 function setRole(r,n){ROLE=r;const R=ROLES[r];$("#rn").textContent=r;$("#who").textContent="● "+R.nm;$("#rm").innerHTML=Object.keys(ROLES).map(x=>`<div class="${x==r?"on":""}" onclick="setRole('${x}')">${ic(ROLEIC[x])} ${x}</div>`).join("");buildNav();S.noti=[];bell();go(n||R.home);hyd($("#sb"));if($("#app").style.display=="block"){toast("Workspace: "+r+" · "+R.nav.length+" panels","users",0)}}
 function enter(r,n){if(r)ROLE=r;land.style.display="none";$("#app").style.display="block";scrollTo(0,0);setRole(ROLE,n);chime()}
 function leave(){$("#app").style.display="none";land.style.display="block"}
