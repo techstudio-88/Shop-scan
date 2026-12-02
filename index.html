@@ -1017,6 +1017,7 @@ window.kiranaRequestNotificationPermission=async function(){
   if(!live())return originalDone(mode);
   const payload=payloadForSale(mode);
   if(mode==="Khata"&&!payload.customer){toast("Choose a customer before adding credit","alert",0);return}
+  for(const item of payload.items){const product=PR.find(p=>p.bc===item.barcode);if(product&&item.qty>(product.u==="kg"?product.st/1000:product.st)){toast("Insufficient local stock for "+item.name,"alert",0);return}}
   try{
    if(!navigator.onLine)throw new Error("OFFLINE_QUEUE");
    await kiranaApi("create-sale",payload);window._kiranaSaleKey=null;
