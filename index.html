@@ -835,7 +835,7 @@ let KIRANA_USER=null,KIRANA_MEMBERSHIP=null,KIRANA_SHOP=null,KIRANA_ADMIN_TOKEN=
 const KIRANA_ROLE_MAP={owner:"Owner",cashier:"Cashier",stock_manager:"Stock Manager",delivery:"Delivery"};
 const originalEnter=window.enter,originalSetRole=window.setRole,originalGo=window.go;
 async function kiranaApi(path,body,adminCall,method){
- const h={"Content-Type":"application/json"};const {data:{session}}=await kiranaClient.auth.getSession();
+ const h={"Content-Type":"application/json","apikey":KIRANA_SUPABASE_KEY};const {data:{session}}=await kiranaClient.auth.getSession();
  if(session&&session.access_token)h.Authorization="Bearer "+session.access_token;
  if(adminCall&&KIRANA_ADMIN_TOKEN)h["x-admin-token"]=KIRANA_ADMIN_TOKEN;
  const r=await fetch(KIRANA_API+"/"+path,{method:method||"POST",headers:h,body:method==="GET"?undefined:JSON.stringify(body||{})});
@@ -914,6 +914,50 @@ async function kiranaDeleteShop(id){if(!confirm("Permanently delete this shop an
  try{const {data:{session}}=await kiranaClient.auth.getSession();if(session){const {data}=await kiranaClient.auth.getUser();KIRANA_USER=data.user;await kiranaOpenWorkspace()}}catch(e){console.warn(e)}
  if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 })();
+</script>
+
+
+<script>
+/* Production-only integrations */
+const originalNotify=window.notify;
+window.notify=function(message,icon,sound){
+ const result=originalNotify(message,icon,sound);
+ if(KIRANA_USER&&!KIRANA_DEMO)kiranaApi("notify",{title:"KiranaOS alert",body:String(message||"")}).catch(e=>console.warn("Notification save:",e.message));
+ return result;
+};
+const originalBuildNav=window.buildNav;
+window.buildNav=function(){
+ const result=originalBuildNav();
+ if(KIRANA_USER&&!KIRANA_DEMO&&KIRANA_SHOP&&KIRANA_SHOP.feature_flags){
+  const f=KIRANA_SHOP.feature_flags, groups={
+   billing:["Billing Counter","Held Bills","Today’s Bills","Returns & Refunds","Cash Drawer"],
+   inventory:["Products & Rates","Stock & Expiry","Suppliers","Purchase Orders"],
+   reports:["Sales Reports","GST Reports","Cashier Performance"],
+   delivery:["Delivery Orders","Rider Earnings","Route List"],
+   customer:["Customers","Khata Quick","Customer Reviews"],
+   staff:["Staff & Cash","Team Access"],
+   online_orders:["Shop QR & Online","Delivery Orders"]
+  };
+  Object.keys(groups).forEach(k=>{if(f[k]===false)groups[k].forEach(n=>{const b=document.querySelector('nav button[data-n="'+n+'"]');if(b)b.remove()})});
+ }
+ return result;
+};
+function kiranaAddLogout(){
+ const top=document.querySelector("#app .top");if(!top||document.getElementById("kiranaLogoutBtn"))return;
+ const b=document.createElement("button");b.id="kiranaLogoutBtn";b.className="ib";b.title="Sign out";b.textContent="↪";b.onclick=kiranaLogout;top.appendChild(b);
+}
+const oldLoadShop=kiranaLoadShop;
+kiranaLoadShop=async function(){await oldLoadShop();kiranaAddLogout()};
+const oldSettings=V.Settings;
+V.Settings=function(){
+ return oldSettings()+'<div class="card mt"><h3>Background notifications</h3><p class="m">Allow this device to display notifications. Server push delivery also needs VAPID configuration before it can notify a closed browser.</p><button class="btn g" onclick="kiranaRequestNotificationPermission()">Allow browser notifications</button><div id="pushPermissionState" class="m mt"></div></div>';
+};
+async function kiranaRequestNotificationPermission(){
+ if(!("Notification" in window)){toast("This browser does not support notifications","alert",0);return}
+ const permission=await Notification.requestPermission();
+ const el=document.getElementById("pushPermissionState");if(el)el.textContent="Browser permission: "+permission+". Background push server configuration is still required.";
+ if(permission==="granted")toast("Browser notifications allowed","check",0);
+}
 </script>
 
 </body></html>
