@@ -991,7 +991,7 @@ window.kiranaRequestNotificationPermission=async function(){
  const oldSave=kiranaSaveShop;
  kiranaSaveShop=async function(){
   if(!live())return oldSave();
-  try{await kiranaApi("catalog-sync",{products:PR,customers:CU})}catch(e){console.warn("Catalogue sync pending:",e.message)}
+  try{await kiranaApi("catalog-sync",{products:PR,customers:CU,deleted_barcodes:JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]")})}catch(e){console.warn("Catalogue sync pending:",e.message)}
   return oldSave();
  };
  const originalDone=done;
