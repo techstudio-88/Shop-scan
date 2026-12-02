@@ -1,4 +1,4 @@
-const CACHE="kiranaos-shell-v3";
+const CACHE="kiranaos-shell-v4";
 const SHELL=["/","/index.html","/manifest.webmanifest","/icon.svg"];
 const CDN_HOSTS=["cdn.jsdelivr.net","cdnjs.cloudflare.com","fonts.googleapis.com","fonts.gstatic.com"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);try{await c.addAll(SHELL)}catch(e){}await self.skipWaiting()})()));
