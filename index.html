@@ -962,7 +962,7 @@ async function kiranaRequestNotificationPermission(){
 
 
 <script>
-const KIRANA_VAPID_PUBLIC_KEY="BG-Nd5mCloEv3vIhy1GJ08HCYsZ6OR6FTYWMpnBHR9e7LVXk-ek5rPPsbD6Iw0ZpqZ3Bk-5y2ZSwVKf5uHKjRPY";
+const KIRANA_VAPID_PUBLIC_KEY="BOpVJMvv9FFZOX9CFtU4Tj2ZgKGFzpU8lLzzxCypcHKl4jJzNsvsAU7HCM-pm9DKHKjlANCogZ89o4Szvvqorto";
 function kiranaBase64UrlBytes(value){
  const pad="=".repeat((4-value.length%4)%4),raw=atob((value+pad).replace(/-/g,"+").replace(/_/g,"/"));
  return Uint8Array.from(raw,c=>c.charCodeAt(0));
