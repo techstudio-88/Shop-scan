@@ -915,8 +915,9 @@ async function kiranaToggleShop(id,status){try{await kiranaApi("admin-update-sho
 async function kiranaFeature(id,key,enabled){try{const r=await kiranaApi("admin-list-shops",null,true,"GET"),shop=r.shops.find(s=>s.id===id);await kiranaApi("admin-update-shop",{shop_id:id,feature_flags:Object.assign({},shop.feature_flags||{},{[key]:enabled})},true);toast("Feature setting saved","check",0)}catch(e){toast(e.message,"alert",0)}}
 async function kiranaDeleteShop(id){if(!confirm("Permanently delete this shop and its saved data?"))return;try{await kiranaApi("admin-delete-shop",{shop_id:id},true);await loadAdminShops()}catch(e){toast(e.message,"alert",0)}}
 (async()=>{
- if(location.pathname==="/yug@admin"||location.pathname==="/yug@admin/"){kiranaShowAdmin();return}
- if(location.pathname==="/login"||location.pathname==="/login/"){document.getElementById("land").style.display="none";kiranaShowAuth()}
+ const routePath=decodeURIComponent(location.pathname||"/").replace(/\/+$/,"").toLowerCase();
+ if(routePath==="/yug@admin"||routePath==="/admin"){kiranaShowAdmin();return}
+ if(routePath==="/login"){document.getElementById("land").style.display="none";kiranaShowAuth()}
  try{const {data:{session}}=await kiranaClient.auth.getSession();if(session){const {data}=await kiranaClient.auth.getUser();KIRANA_USER=data.user;await kiranaOpenWorkspace()}}catch(e){console.warn(e)}
  if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 })();
