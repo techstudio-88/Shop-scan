@@ -865,6 +865,7 @@ async function kiranaLoadShop(){
  if(data.state&&data.state.S&&Array.isArray(data.state.PR)){Object.assign(S,data.state.S);PR.splice(0,PR.length,...data.state.PR);CU.splice(0,CU.length,...(data.state.CU||[]))}
  else{kiranaCleanFirstShop();await kiranaSaveShop()}
  const role=KIRANA_ROLE_MAP[KIRANA_MEMBERSHIP.role]||"Owner";
+  if(role==="Owner"){ROLES.Owner.nm=String(KIRANA_SHOP?.owner_name||KIRANA_MEMBERSHIP?.display_name||"Owner").trim()||"Owner";}
  document.getElementById("land").style.display="none";document.getElementById("authGate").style.display="none";document.getElementById("adminGate").style.display="none";
  document.getElementById("app").classList.add("production-mode");document.getElementById("app").style.display="block";
  const shopLine=document.querySelector(".sf .m");if(shopLine)shopLine.textContent=KIRANA_SHOP.name+" · "+KIRANA_SHOP.location;
