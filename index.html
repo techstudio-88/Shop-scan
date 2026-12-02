@@ -1192,23 +1192,5 @@ window.kiranaRequestNotificationPermission=async function(){
 </style>
 
 
-<script>
-/* Restore the authenticated shop workspace from Supabase's persisted session.
-   Supabase stores the refreshable session locally; without this bootstrap,
-   a page reload left the user on the landing/login screen. */
-(async function restoreKiranaSession(){
-  try {
-    const { data, error } = await kiranaClient.auth.getSession();
-    if (error) throw error;
-    if (data && data.session && data.session.user && !KIRANA_USER && !KIRANA_DEMO) {
-      KIRANA_USER = data.session.user;
-      await kiranaOpenWorkspace();
-    }
-  } catch (error) {
-    console.warn("KiranaOS session restore:", error && error.message ? error.message : error);
-  }
-})();
-</script>
-
 <!-- KiranaOS production deployment trigger -->
 </body></html>
