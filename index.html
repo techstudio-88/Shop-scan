@@ -922,7 +922,7 @@ async function kiranaDeleteShop(id){if(!confirm("Permanently delete this shop an
 const originalNotify=window.notify;
 window.notify=function(message,icon,sound){
  const result=originalNotify(message,icon,sound);
- if(KIRANA_USER&&!KIRANA_DEMO)kiranaApi("notify",{title:"KiranaOS alert",body:String(message||"")}).catch(e=>console.warn("Notification save:",e.message));
+ if(KIRANA_USER&&!KIRANA_DEMO&&/(payment received|low stock|expiry|new order|order placed|approval|backup failed)/i.test(String(message||"")))kiranaApi("notify",{title:"KiranaOS alert",body:String(message||"")}).catch(e=>console.warn("Notification save:",e.message));
  return result;
 };
 const originalBuildNav=window.buildNav;
@@ -962,7 +962,7 @@ async function kiranaRequestNotificationPermission(){
 
 
 <script>
-const KIRANA_VAPID_PUBLIC_KEY="";
+const KIRANA_VAPID_PUBLIC_KEY="BG-Nd5mCloEv3vIhy1GJ08HCYsZ6OR6FTYWMpnBHR9e7LVXk-ek5rPPsbD6Iw0ZpqZ3Bk-5y2ZSwVKf5uHKjRPY";
 function kiranaBase64UrlBytes(value){
  const pad="=".repeat((4-value.length%4)%4),raw=atob((value+pad).replace(/-/g,"+").replace(/_/g,"/"));
  return Uint8Array.from(raw,c=>c.charCodeAt(0));
