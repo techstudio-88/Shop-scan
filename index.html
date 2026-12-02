@@ -801,6 +801,7 @@ $("#lrg").innerHTML=[["Owner","Profit, udhaar, suppliers, approvals, 14 superpow
 $("#faq").innerHTML=[["Kya internet chahiye?","The full version works offline and syncs later. This demo runs in your browser."],["Barcode scanner alag lena padega?","No. Your phone camera works. USB and Bluetooth scanners are supported in the full version."],["Udhaar ka hisaab kaise rehta hai?","Every customer has a limit, a notebook-style ledger and WhatsApp reminders."],["Kitne log use kar sakte hain?","Owner, cashiers, stock manager, riders and customers each get their own workspace."]].map(f=>`<div class="faq" onclick="this.classList.toggle('o')"><b>${f[0]}<span>＋</span></b><div>${f[1]}</div></div>`).join("");
 const io=new IntersectionObserver(e=>e.forEach(x=>x.isIntersecting&&x.target.classList.add("v")),{threshold:.1});document.querySelectorAll(".fcard,.dr").forEach(e=>io.observe(e));
 hyd();setRole("Owner");
+window.KIRANA_APP_STATE={S,PR,CU};
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
@@ -839,6 +840,8 @@ const KIRANA_SUPABASE_KEY="sb_publishable_0FjfrXXRJ1tRV4BMfuShKQ_jQDRjLF4";
 const KIRANA_API=KIRANA_SUPABASE_URL+"/functions/v1/kirana-api";
 const kiranaClient=window.supabase.createClient(KIRANA_SUPABASE_URL,KIRANA_SUPABASE_KEY);
 let KIRANA_USER=null,KIRANA_MEMBERSHIP=null,KIRANA_SHOP=null,KIRANA_ADMIN_TOKEN=sessionStorage.getItem("kirana_admin_session")||"",KIRANA_DEMO=false,KIRANA_SAVE_BUSY=false,KIRANA_SAVE_TIMER=0;
+const {S,PR,CU}=window.KIRANA_APP_STATE||{};
+if(!S||!Array.isArray(PR)||!Array.isArray(CU))throw new Error("KiranaOS application state bridge is unavailable.");
 const KIRANA_ROLE_MAP={owner:"Owner",cashier:"Cashier",stock_manager:"Stock Manager",delivery:"Delivery"};
 const originalEnter=window.enter,originalSetRole=window.setRole,originalGo=window.go;
 async function kiranaApi(path,body,adminCall,method){
