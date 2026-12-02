@@ -785,9 +785,9 @@ function kiranaBrandHtml(html){
  return html.replaceAll("Sharma Kirana",shop).replaceAll("Sharma ji",owner).replaceAll("Sharma Ji",owner).replaceAll("Sharma, ji",owner);
 }
 function go(n,fast){if(typeof stopScan==="function")stopScan();cur=n;$("#ttl").textContent=n;$("#eyb").textContent=ROLE;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.n==n));sb.classList.remove("open");
-if(fast){$("#v").innerHTML=kiranaBrandHtml(V[n]());hyd($("#v"));return}
+if(fast){try{$("#v").innerHTML=kiranaBrandHtml(V[n]());hyd($("#v"));return}catch(e){kiranaShowWorkspaceError(e);return}}
 const b=$("#bar");b.style.transition="none";b.style.width="0";b.offsetWidth;b.style.transition="width .5s";b.style.width="85%";$("#v").innerHTML=`<div class="sk"></div><div class="sk" style="height:160px;animation-delay:.1s"></div><div class="sk"></div>`;
-setTimeout(()=>{$("#v").innerHTML=kiranaBrandHtml(V[n]());hyd($("#v"));b.style.width="100%";setTimeout(()=>b.style.width="0",250);cnt();if(n=="Shop Qr")0;if(n=="Shop QR & Online")qrDraw("qrs","https://kirana.shop/sharma-sector5");scrollTo(0,0)},480)}
+setTimeout(()=>{try{$("#v").innerHTML=kiranaBrandHtml(V[n]());hyd($("#v"));b.style.width="100%";setTimeout(()=>b.style.width="0",250);cnt();if(n=="Shop Qr")0;if(n=="Shop QR & Online")qrDraw("qrs","https://kirana.shop/sharma-sector5");scrollTo(0,0)}catch(e){console.error("KiranaOS panel render failed ("+n+"):",e);kiranaShowWorkspaceError(e)}},480)}
 function setRole(r,n){ROLE=r;const R=ROLES[r];$("#rn").textContent=r;$("#who").textContent="● "+((KIRANA_USER&&!KIRANA_DEMO&&KIRANA_SHOP)?(KIRANA_SHOP.name||R.nm):R.nm);$("#rm").innerHTML=Object.keys(ROLES).map(x=>`<div class="${x==r?"on":""}" onclick="setRole('${x}')">${ic(ROLEIC[x])} ${x}</div>`).join("");buildNav();S.noti=[];bell();go(n||R.home);hyd($("#sb"));if($("#app").style.display=="block"){toast("Workspace: "+r+" · "+R.nav.length+" panels","users",0)}}
 function enter(r,n){if(r)ROLE=r;land.style.display="none";$("#app").style.display="block";scrollTo(0,0);setRole(ROLE,n);chime()}
 function leave(){$("#app").style.display="none";land.style.display="block"}
@@ -859,27 +859,69 @@ function kiranaCleanFirstShop(){
 }
 async function kiranaSaveShop(){if(!KIRANA_USER||KIRANA_DEMO||KIRANA_SAVE_BUSY)return;KIRANA_SAVE_BUSY=true;try{await kiranaApi("shop-data",{state:{S:S,PR:PR,CU:CU}})}catch(e){console.warn("KiranaOS sync:",e.message)}finally{KIRANA_SAVE_BUSY=false}}
 function kiranaQueueSave(){if(!KIRANA_USER||KIRANA_DEMO)return;clearTimeout(KIRANA_SAVE_TIMER);KIRANA_SAVE_TIMER=setTimeout(kiranaSaveShop,1200)}
-async function kiranaLoadShop(){
- const data=await kiranaApi("shop-data",null,false,"GET");KIRANA_MEMBERSHIP=data.membership;KIRANA_SHOP=data.shop;
- if(data.state&&data.state.S&&Array.isArray(data.state.PR)){Object.assign(S,data.state.S);PR.splice(0,PR.length,...data.state.PR);CU.splice(0,CU.length,...(data.state.CU||[]))}
- else{kiranaCleanFirstShop();await kiranaSaveShop()}
- const role=KIRANA_ROLE_MAP[KIRANA_MEMBERSHIP.role]||"Owner";
- document.getElementById("land").style.display="none";document.getElementById("authGate").style.display="none";document.getElementById("adminGate").style.display="none";
- document.getElementById("app").classList.add("production-mode");document.getElementById("app").style.display="block";
- const shopLine=document.querySelector(".sf .m");if(shopLine)shopLine.textContent=KIRANA_SHOP.name+" · "+KIRANA_SHOP.location;
- window.setRole(role);
- if(role==="Owner")window.go("Team Access",1);
-}
+async function kiranaLoadShop(){const data=await kiranaFetchShopData();return kiranaRenderWorkspace(data)}
 function kiranaDownload(name,content,type){const blob=new Blob([content],{type:type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function kiranaExportExcel(){const rows=[["KiranaOS backup",KIRANA_SHOP?.name||"Demo"],["Bills"],["Bill ID","Time","Customer","Total INR","Payment mode","Staff"],...(S.bills||[]).map(b=>[b.id,b.t,b.c,b.tot,b.mode,b.by]),[],["Products"],["Name","Price INR","Unit","Stock","Category","Cost INR","Barcode"],...(PR||[]).map(p=>[p.n,p.p,p.u,p.st,p.c,p.co,p.bc]),[],["Customers"],["Name","Phone","Balance INR","Credit limit INR"],...(CU||[]).map(c=>[c.n,c.ph,c.bal,c.lim])];const csv=rows.map(r=>r.map(v=>{const s=String(v??"");return /[\",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(",")).join("\r\n");kiranaDownload("kiranaos-backup-"+new Date().toISOString().slice(0,10)+".csv","\uFEFF"+csv,"text/csv;charset=utf-8")}
 function kiranaExportPdf(){const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));const bills=(S.bills||[]).map(b=>"<tr>"+[b.id,b.t,b.c,b.tot,b.mode,b.by].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");const products=(PR||[]).map(p=>"<tr>"+[p.n,p.p,p.u,p.st,p.c].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");const w=window.open("","_blank");if(!w){toast("Allow pop-ups to create PDF","alert");return}w.document.write("<html><head><title>KiranaOS Backup</title><style>body{font:12px Arial;padding:24px}table{width:100%;border-collapse:collapse;margin:12px 0 24px}td,th{border:1px solid #aaa;padding:6px;text-align:left}@media print{button{display:none}}</style></head><body><button onclick='window.print()'>Print / Save as PDF</button><h1>"+esc(KIRANA_SHOP?.name||"KiranaOS")+"</h1><p>Backup generated "+new Date().toLocaleString("en-IN")+"</p><h2>Bills</h2><table><tr><th>Bill</th><th>Time</th><th>Customer</th><th>Total ₹</th><th>Mode</th><th>Staff</th></tr>"+bills+"</table><h2>Products</h2><table><tr><th>Name</th><th>Price ₹</th><th>Unit</th><th>Stock</th><th>Category</th></tr>"+products+"</table></body></html>");w.document.close();setTimeout(()=>w.print(),500)}
 async function kiranaChangePassword(){const a=document.getElementById("newShopPassword"),b=document.getElementById("confirmShopPassword"),s=document.getElementById("passwordChangeStatus");if(!KIRANA_USER||KIRANA_DEMO){s.textContent="Sign in to a real shop account to change its password.";return}if(!a.value||a.value.length<8){s.textContent="Use at least 8 characters.";return}if(a.value!==b.value){s.textContent="Passwords do not match.";return}s.textContent="Updating…";const {error}=await kiranaClient.auth.updateUser({password:a.value});if(error){s.textContent=error.message;return}a.value="";b.value="";s.textContent="Password updated successfully.";toast("Password changed","check")}
-async function kiranaOpenWorkspace(){try{await kiranaLoadShop()}catch(e){document.getElementById("loginError").textContent=e.message;kiranaShowAuth()}}
+function kiranaShowWorkspaceError(error){
+ let box=document.getElementById("workspaceRetry");
+ if(!box){
+  box=document.createElement("div");box.id="workspaceRetry";
+  box.style.cssText="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(12,18,16,.78);backdrop-filter:blur(8px)";
+  const card=document.createElement("div");card.style.cssText="width:min(440px,100%);padding:24px;border-radius:22px;background:var(--card,#fff);color:var(--ink,#1c1b29);box-shadow:0 24px 70px rgba(0,0,0,.3)";
+  const title=document.createElement("h2");title.textContent="Workspace could not be opened";title.style.cssText="margin:0 0 10px;font-size:20px";
+  const message=document.createElement("p");message.id="workspaceRetryMessage";message.style.cssText="margin:0 0 18px;color:var(--mut,#666);overflow-wrap:anywhere";
+  const retry=document.createElement("button");retry.className="btn gr w";retry.textContent="Retry";retry.onclick=()=>{box.style.display="none";kiranaOpenWorkspace()};
+  card.append(title,message,retry);box.appendChild(card);document.body.appendChild(box);
+ }
+ const message=document.getElementById("workspaceRetryMessage");
+ message.textContent="Could not open workspace: "+(error?.message||String(error)||"Unknown rendering error");
+ box.style.display="flex";
+}
+async function kiranaFetchShopData(){
+ const data=await kiranaApi("shop-data",null,false,"GET");
+ if(!data||!data.membership||!data.shop)throw new Error("The server did not return your shop membership and shop details.");
+ if(!KIRANA_ROLE_MAP[data.membership.role])throw new Error("Unsupported account role: "+String(data.membership.role||"missing"));
+ return data;
+}
+function kiranaRenderWorkspace(data){
+ KIRANA_MEMBERSHIP=data.membership;KIRANA_SHOP=data.shop;
+ if(data.state&&data.state.S&&Array.isArray(data.state.PR)){
+  Object.assign(S,data.state.S);PR.splice(0,PR.length,...data.state.PR);CU.splice(0,CU.length,...(data.state.CU||[]));
+ }else{
+  kiranaCleanFirstShop();
+  kiranaSaveShop().catch(e=>console.error("KiranaOS initial shop-state save failed:",e));
+ }
+ const role=KIRANA_ROLE_MAP[KIRANA_MEMBERSHIP.role];
+ document.getElementById("land").style.display="none";
+ document.getElementById("authGate").style.display="none";
+ document.getElementById("adminGate").style.display="none";
+ document.getElementById("app").classList.add("production-mode");
+ document.getElementById("app").style.display="block";
+ const shopLine=document.querySelector(".sf .m");
+ if(shopLine)shopLine.textContent=(KIRANA_SHOP.name||"Shop")+(KIRANA_SHOP.location?" · "+KIRANA_SHOP.location:"");
+ window.setRole(role,role==="Owner"?"Team Access":undefined);
+ const retry=document.getElementById("workspaceRetry");if(retry)retry.style.display="none";
+}
+async function kiranaOpenWorkspace(){
+ let data;
+ try{data=await kiranaFetchShopData()}
+ catch(e){
+  console.error("KiranaOS shop-data fetch failed:",e);
+  kiranaShowAuth();
+  const error=document.getElementById("loginError");
+  if(error)error.textContent=e.message||"Unable to load shop data. Please retry.";
+  return;
+ }
+ try{kiranaRenderWorkspace(data)}
+ catch(e){console.error("KiranaOS workspace render failed:",e);kiranaShowWorkspaceError(e)}
+}
 document.getElementById("shopLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=document.getElementById("loginSubmit");b.disabled=true;b.textContent="Signing in…";
  try{const uname=document.getElementById("loginUsername").value.trim().toLowerCase(),pwd=document.getElementById("loginPassword").value;
  const {data,error}=await kiranaClient.auth.signInWithPassword({email:uname+"@login.kiranaos.app",password:pwd});if(error)throw error;KIRANA_USER=data.user;await kiranaOpenWorkspace()}
- catch(err){document.getElementById("loginError").textContent=err.message||"Unable to sign in."}
+ catch(err){console.error("KiranaOS sign-in failed:",err);kiranaShowAuth();document.getElementById("loginError").textContent=err.message||"Unable to sign in."}
  finally{b.disabled=false;b.textContent="Sign in securely"}
 });
 document.addEventListener("click",()=>kiranaQueueSave(),true);document.addEventListener("change",()=>kiranaQueueSave(),true);
