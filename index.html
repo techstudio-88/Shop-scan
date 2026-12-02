@@ -995,11 +995,11 @@ window.kiranaRequestNotificationPermission=async function(){
   return oldSave();
  };
  const originalDone=done;
- window._kiranaSaleKey=null;
+ window._kiranaSaleKey=null;window._kiranaSaleInvoice=null;window._kiranaSaleBusy=false;
  function payloadForSale(mode){
   const total=totT(),customer=S.cu>=0?CU[S.cu]:null;
   return {
-   invoice_no:"K-"+Date.now(),
+   invoice_no:window._kiranaSaleInvoice||(window._kiranaSaleInvoice="K-"+Date.now()),
    idempotency_key:window._kiranaSaleKey||(window._kiranaSaleKey=crypto.randomUUID()),
    payment_method:String(mode).toLowerCase(),subtotal:Number(subT().toFixed(2)),
    discount:Number((subT()-total).toFixed(2)),total:Number(total.toFixed(2)),
@@ -1015,19 +1015,23 @@ window.kiranaRequestNotificationPermission=async function(){
  }
  done=async function(mode){
   if(!live())return originalDone(mode);
-  const payload=payloadForSale(mode);
-  if(mode==="Khata"&&!payload.customer){toast("Choose a customer before adding credit","alert",0);return}
-  for(const item of payload.items){const product=PR.find(p=>p.bc===item.barcode);if(product&&item.qty>(product.u==="kg"?product.st/1000:product.st)){toast("Insufficient local stock for "+item.name,"alert",0);return}}
+  if(window._kiranaSaleBusy)return;
+  window._kiranaSaleBusy=true;
   try{
-   if(!navigator.onLine)throw new Error("OFFLINE_QUEUE");
-   await kiranaApi("create-sale",payload);window._kiranaSaleKey=null;
-  }catch(e){
-   if(e.message!=="OFFLINE_QUEUE"&&navigator.onLine){toast("Sale not saved: "+e.message,"alert",0);return}
-   const pending=JSON.parse(localStorage.getItem("kirana_pending_sales")||"[]");
-   pending.push(payload);localStorage.setItem("kirana_pending_sales",JSON.stringify(pending));window._kiranaSaleKey=null;
-   toast("Offline sale saved on this device. It will sync when internet returns.","cloud-off",0);
-  }
-  const result=originalDone(mode);kiranaQueueSave();return result;
+   const payload=payloadForSale(mode);
+   if(mode==="Khata"&&!payload.customer){toast("Choose a customer before adding credit","alert",0);return}
+   for(const item of payload.items){const product=PR.find(p=>p.bc===item.barcode);if(product&&item.qty>(product.u==="kg"?product.st/1000:product.st)){toast("Insufficient local stock for "+item.name,"alert",0);return}}
+   try{
+    if(!navigator.onLine)throw new Error("OFFLINE_QUEUE");
+    await kiranaApi("create-sale",payload);window._kiranaSaleKey=null;window._kiranaSaleInvoice=null;
+   }catch(e){
+    if(e.message!=="OFFLINE_QUEUE"&&navigator.onLine){toast("Sale not saved: "+e.message,"alert",0);return}
+    let pending=[];try{pending=JSON.parse(localStorage.getItem("kirana_pending_sales")||"[]")}catch{}
+    pending.push(payload);localStorage.setItem("kirana_pending_sales",JSON.stringify(pending));window._kiranaSaleKey=null;window._kiranaSaleInvoice=null;
+    toast("Offline sale saved on this device. It will sync when internet returns.","cloud-off",0);
+   }
+   const result=originalDone(mode);kiranaQueueSave();return result;
+  }finally{window._kiranaSaleBusy=false}
  };
  window.kiranaFlushOfflineSales=async function(){
   if(!live()||!navigator.onLine)return;
