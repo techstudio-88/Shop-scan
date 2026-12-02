@@ -1,10 +1,18 @@
-const CACHE="kiranaos-shell-v2";
+const CACHE="kiranaos-shell-v3";
 const SHELL=["/","/index.html","/manifest.webmanifest","/icon.svg"];
+const CDN_HOSTS=["cdn.jsdelivr.net","cdnjs.cloudflare.com","fonts.googleapis.com","fonts.gstatic.com"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);try{await c.addAll(SHELL)}catch(e){}await self.skipWaiting()})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{
  const r=event.request;if(r.method!=="GET")return;
- const u=new URL(r.url);if(u.origin!==self.location.origin||u.pathname.includes("/functions/")||u.pathname.includes("/rest/"))return;
+ const u=new URL(r.url);
+ if(u.origin!==self.location.origin){
+  if(CDN_HOSTS.includes(u.hostname)){
+   event.respondWith((async()=>{const cached=await caches.match(r);if(cached)return cached;try{const fresh=await fetch(r);if(fresh&&fresh.status<400){const c=await caches.open(CACHE);await c.put(r,fresh.clone())}return fresh}catch(e){return cached||Response.error()}})());
+  }
+  return;
+ }
+ if(u.pathname.includes("/functions/")||u.pathname.includes("/rest/"))return;
  if(r.mode==="navigate"){event.respondWith((async()=>{try{const fresh=await fetch(r);const c=await caches.open(CACHE);c.put("/",fresh.clone());c.put("/index.html",fresh.clone());return fresh}catch(e){return (await caches.match("/"))||(await caches.match("/index.html"))||Response.error()}})());return}
  event.respondWith((async()=>{const cached=await caches.match(r);if(cached)return cached;try{const fresh=await fetch(r);if(fresh.ok&&(u.pathname.endsWith(".css")||u.pathname.endsWith(".js")||u.pathname.endsWith(".svg")||u.pathname.endsWith(".webmanifest"))){const c=await caches.open(CACHE);c.put(r,fresh.clone())}return fresh}catch(e){return cached||Response.error()}})());
 });
