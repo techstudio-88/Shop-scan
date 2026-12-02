@@ -104,7 +104,7 @@ svg.sp{width:100%;height:44px}
 .vs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.faq{background:var(--card);border-radius:18px;padding:14px 18px;margin-bottom:10px;box-shadow:var(--sh);cursor:pointer}.faq b{display:flex;justify-content:space-between}.faq div{max-height:0;overflow:hidden;transition:.4s;color:var(--mut)}.faq.o div{max-height:120px;margin-top:8px}
 .lcta{margin:0 5vw 40px;border-radius:34px;padding:50px 6vw;background:linear-gradient(135deg,#f28a1f,#e5484d);color:#fff;text-align:center}.lcta h2{margin:0 0 18px;font-size:clamp(26px,5vw,44px);font-weight:800}
 .lft{padding:20px;text-align:center;color:var(--mut);font-size:12px}
-</style></head><body><div id="bar"></div><div id="toasts"></div><div id="mdl" onclick="if(event.target==this)closeM()"><div class="mb" id="mdc"></div></div>
+</style><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b3d2e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="/icon.svg" type="image/svg+xml"><style>#kiranaInstall{position:fixed;right:16px;bottom:18px;z-index:99999;border:1px solid #4d9679;background:linear-gradient(135deg,#0b3d2e,#146b4d);color:#fff;border-radius:999px;padding:12px 17px;font:600 13px system-ui;box-shadow:0 10px 30px #063a2b55;display:none;align-items:center;gap:8px}#kiranaInstall.show{display:flex}</style></head><body><div id="bar"></div><div id="toasts"></div><div id="mdl" onclick="if(event.target==this)closeM()"><div class="mb" id="mdc"></div></div>
 <div id="land">
 <header class="lh"><div class="logo"><i data-i="barcode"></i>Kirana OS</div><div class="ln"><a onclick="sc('lf')">Features</a><a onclick="sc('lr')">Workspaces</a><a onclick="sc('lv')">Demo vs Full</a><a onclick="sc('lq')">FAQ</a></div><button class="btn g" onclick="enter()">Owner login</button><button class="btn" onclick="enterDemo()">Try demo</button></header>
 <section class="lhero"><div style="position:relative;z-index:1"><span class="pill">Mall wali machine · kirana ke liye</span><h1>Beep, beep, <em>bill ready.</em><br>Hisaab <u>pakka.</u></h1><p>Barcode scan, khule saaman by gram or kilo, exact UPI QR, cash change calculator and one-tap WhatsApp bill. Plus udhaar khata, stock, suppliers, delivery and a shop QR, all in one software.</p>
@@ -983,4 +983,113 @@ window.kiranaRequestNotificationPermission=async function(){
 };
 </script>
 
-</body></html>
+
+<script>
+/* KiranaOS live workflows: server-backed POS, inventory, khata, reports and backups */
+(function(){
+ const live=()=>!!(KIRANA_USER&&!KIRANA_DEMO&&KIRANA_MEMBERSHIP&&KIRANA_SHOP);
+ const oldSave=kiranaSaveShop;
+ kiranaSaveShop=async function(){
+  if(!live())return oldSave();
+  try{await kiranaApi("catalog-sync",{products:PR,customers:CU})}catch(e){console.warn("Catalogue sync pending:",e.message)}
+  return oldSave();
+ };
+ const originalDone=done;
+ window._kiranaSaleKey=null;
+ function payloadForSale(mode){
+  const total=totT(),customer=S.cu>=0?CU[S.cu]:null;
+  return {
+   invoice_no:"K-"+Date.now(),
+   idempotency_key:window._kiranaSaleKey||(window._kiranaSaleKey=crypto.randomUUID()),
+   payment_method:String(mode).toLowerCase(),subtotal:Number(subT().toFixed(2)),
+   discount:Number((subT()-total).toFixed(2)),total:Number(total.toFixed(2)),
+   customer:customer?{name:customer.n,phone:customer.ph,credit_limit:customer.lim}:null,
+   items:S.cart.map(l=>{const p=PR[l.i];return {
+    name:p.n,barcode:p.bc,category:p.c,unit:p.u,
+    qty:p.u==="kg"?Number(l.q)/1000:Number(l.q),
+    unit_price:Number(p.p),unit_cost:Number(p.co)||0,
+    stock_qty:p.u==="kg"?Number(p.st)/1000:Number(p.st),
+    low_stock_threshold:p.u==="kg"?Number(p.mn)/1000:Number(p.mn),track_stock:true
+   }})
+  };
+ }
+ done=async function(mode){
+  if(!live())return originalDone(mode);
+  const payload=payloadForSale(mode);
+  if(mode==="Khata"&&!payload.customer){toast("Choose a customer before adding credit","alert",0);return}
+  try{
+   if(!navigator.onLine)throw new Error("OFFLINE_QUEUE");
+   await kiranaApi("create-sale",payload);window._kiranaSaleKey=null;
+  }catch(e){
+   if(e.message!=="OFFLINE_QUEUE"&&navigator.onLine){toast("Sale not saved: "+e.message,"alert",0);return}
+   const pending=JSON.parse(localStorage.getItem("kirana_pending_sales")||"[]");
+   pending.push(payload);localStorage.setItem("kirana_pending_sales",JSON.stringify(pending));window._kiranaSaleKey=null;
+   toast("Offline sale saved on this device. It will sync when internet returns.","cloud-off",0);
+  }
+  const result=originalDone(mode);kiranaQueueSave();return result;
+ };
+ window.kiranaFlushOfflineSales=async function(){
+  if(!live()||!navigator.onLine)return;
+  let pending=[];try{pending=JSON.parse(localStorage.getItem("kirana_pending_sales")||"[]")}catch{}
+  if(!pending.length)return;
+  const remaining=[];
+  for(const sale of pending){
+   try{await kiranaApi("catalog-sync",{products:PR,customers:CU});await kiranaApi("create-sale",sale)}
+   catch(e){remaining.push(sale);console.warn("Offline sale sync:",e.message)}
+  }
+  localStorage.setItem("kirana_pending_sales",JSON.stringify(remaining));
+  if(!remaining.length)notify("Offline sales synced successfully","check",0);
+ };
+ window.addEventListener("online",()=>setTimeout(kiranaFlushOfflineSales,1500));
+ const previousLoad=kiranaLoadShop;
+ kiranaLoadShop=async function(){await previousLoad();setTimeout(kiranaFlushOfflineSales,1000)};
+ window.kiranaAdjustStock=async function(){
+  const code=document.getElementById("invBarcode")?.value.trim();
+  const delta=Number(document.getElementById("invDelta")?.value);
+  const reason=document.getElementById("invReason")?.value||"Stock count";
+  const batch=document.getElementById("invBatch")?.value||null;
+  const expiry=document.getElementById("invExpiry")?.value||null;
+  const cost=Number(document.getElementById("invCost")?.value)||0;
+  if(!code||!Number.isFinite(delta)||delta===0)return toast("Enter barcode and a non-zero quantity","alert",0);
+  try{
+   await kiranaApi("inventory-adjust",{barcode:code,quantity_delta:delta,reason,batch_code:batch,expiry_date:expiry,unit_cost:cost});
+   const p=PR.find(x=>x.bc===code);if(p)p.st+=p.u==="kg"?delta*1000:delta;
+   kiranaQueueSave();toast("Inventory movement recorded","check",0);go("Stock & Expiry",1);
+  }catch(e){toast("Inventory update failed: "+e.message,"alert",0)}
+ };
+ window.kiranaReceiveKhataPayment=async function(){
+  const phone=document.getElementById("khataPhone")?.value.trim();
+  const amount=Number(document.getElementById("khataAmount")?.value);
+  const method=document.getElementById("khataMethod")?.value||"cash";
+  if(!phone||!Number.isFinite(amount)||amount<=0)return toast("Enter customer phone and valid amount","alert",0);
+  try{
+   await kiranaApi("khata-payment",{phone,amount,method,note:"Customer payment"});
+   const c=CU.find(x=>x.ph===phone);if(c)c.bal=Math.max(0,c.bal-amount);
+   kiranaQueueSave();toast("Khata payment recorded","check",0);go("Khata (Udhaar)",1);
+  }catch(e){toast("Payment not recorded: "+e.message,"alert",0)}
+ };
+ window.kiranaLoadLiveReport=async function(){
+  const el=document.getElementById("kiranaLiveReport");if(!el)return;el.textContent="Loading live shop report…";
+  try{
+   const d=await kiranaApi("reports",null,false,"GET");
+   el.innerHTML='<div class="grid"><div class="card"><div class="m">Revenue</div><b>'+inr(d.revenue)+'</b></div><div class="card"><div class="m">Orders</div><b>'+d.orders+'</b></div><div class="card"><div class="m">Gross profit</div><b>'+inr(d.gross_profit)+'</b></div><div class="card"><div class="m">Expenses</div><b>'+inr(d.expenses)+'</b></div></div><h4>Top products</h4>'+(d.top_products||[]).map(p=>'<div class="li"><span class="gr1">'+p.name+' · '+p.qty+'</span><b>'+inr(p.revenue)+'</b></div>').join("")+'<h4>Low stock</h4>'+((d.low_stock||[]).map(p=>'<div class="li"><span class="gr1">'+p.name+'</span><b class="dn">'+p.stock_qty+'</b></div>').join("")||'<p class="m">No low-stock items</p>');
+  }catch(e){el.textContent="Report unavailable: "+e.message}
+ };
+ window.kiranaCreateBackup=async function(){
+  const el=document.getElementById("kiranaBackupStatus");if(el)el.textContent="Creating private shop backup…";
+  try{
+   const d=await kiranaApi("backup",{});
+   if(el)el.innerHTML='Backup complete · '+d.byte_size+' bytes · SHA-256 '+d.checksum.slice(0,16)+'… · <a target="_blank" rel="noopener" href="'+d.download_url+'">Download backup</a>';
+  }catch(e){if(el)el.textContent="Backup failed: "+e.message}
+ };
+ const oldStock=V["Stock & Expiry"];
+ if(oldStock)V["Stock & Expiry"]=()=>oldStock()+'<div class="card mt"><span class="pill g">Inventory ledger</span><h3>Receive stock / stock correction</h3><p class="m">Stock movements and batch expiry dates are saved in the database.</p><div class="frm"><input class="in" id="invBarcode" placeholder="Product barcode"><input class="in" id="invDelta" type="number" step="0.001" placeholder="Quantity change (+ receive / − correction)"><input class="in" id="invReason" placeholder="Reason / supplier / wastage"><input class="in" id="invBatch" placeholder="Batch number (optional)"><input class="in" id="invExpiry" type="date"><input class="in" id="invCost" type="number" step="0.01" placeholder="Purchase cost per unit"></div><button class="btn gr w mt" onclick="kiranaAdjustStock()">Save stock movement</button></div>';
+ const oldKhata=V["Khata (Udhaar)"];
+ if(oldKhata)V["Khata (Udhaar)"]=()=>oldKhata()+'<div class="card mt"><span class="pill g">Customer ledger</span><h3>Receive khata payment</h3><div class="frm"><input class="in" id="khataPhone" placeholder="Customer phone (with country code)"><input class="in" id="khataAmount" type="number" step="0.01" placeholder="Amount received"><select class="in" id="khataMethod"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank transfer</option></select></div><button class="btn gr w mt" onclick="kiranaReceiveKhataPayment()">Record payment</button></div>';
+ const oldReports=V["Sales Reports"];
+ if(oldReports)V["Sales Reports"]=()=>oldReports()+'<div class="card mt"><div class="chips" style="justify-content:space-between"><div><span class="pill g">Live database report</span><h3>Sales, margin & stock</h3></div><button class="btn gr s" onclick="kiranaLoadLiveReport()">Refresh</button></div><div id="kiranaLiveReport" class="mt">Tap Refresh to load real database totals.</div></div>';
+ const oldSettings=V["Settings"];
+ if(oldSettings)V["Settings"]=()=>oldSettings()+'<div class="card mt"><span class="pill g">Data protection</span><h3>Shop backup</h3><p class="m">Creates a private Supabase Storage snapshot with a SHA-256 checksum. Download link expires after one hour.</p><button class="btn gr" onclick="kiranaCreateBackup()">Create secure backup</button><div id="kiranaBackupStatus" class="m mt"></div></div>';
+})();
+</script>
+<button id="kiranaInstall" type="button" aria-label="Install KiranaOS">↓ Install KiranaOS</button><script>(function(){let promptEvent=null;const b=document.getElementById("kiranaInstall");const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;if(standalone())return;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptEvent=e;b.classList.add("show")});window.addEventListener("appinstalled",()=>{b.classList.remove("show");promptEvent=null});if(/iphone|ipad|ipod/i.test(navigator.userAgent)){b.classList.add("show");b.textContent="＋ Add to Home Screen"}b.addEventListener("click",async()=>{if(promptEvent){promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice.outcome==="accepted")b.classList.remove("show");promptEvent=null}else if(/iphone|ipad|ipod/i.test(navigator.userAgent)){alert("Install KiranaOS: tap Share in Safari, then choose Add to Home Screen.");}else{alert("Open your browser menu and choose Install app or Add to Home screen.");}})})();</script></body></html>
