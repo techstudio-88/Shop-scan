@@ -840,8 +840,10 @@ const KIRANA_SUPABASE_KEY="sb_publishable_0FjfrXXRJ1tRV4BMfuShKQ_jQDRjLF4";
 const KIRANA_API=KIRANA_SUPABASE_URL+"/functions/v1/kirana-api";
 const kiranaClient=window.supabase.createClient(KIRANA_SUPABASE_URL,KIRANA_SUPABASE_KEY);
 let KIRANA_USER=null,KIRANA_MEMBERSHIP=null,KIRANA_SHOP=null,KIRANA_ADMIN_TOKEN=sessionStorage.getItem("kirana_admin_session")||"",KIRANA_DEMO=false,KIRANA_SAVE_BUSY=false,KIRANA_SAVE_TIMER=0;
-const {S,PR,CU}=window.KIRANA_APP_STATE||{};
-if(!S||!Array.isArray(PR)||!Array.isArray(CU))throw new Error("KiranaOS application state bridge is unavailable.");
+const KIRANA_APP_STATE=window.KIRANA_APP_STATE||null;
+const S=KIRANA_APP_STATE?.S||{};
+const PR=Array.isArray(KIRANA_APP_STATE?.PR)?KIRANA_APP_STATE.PR:[];
+const CU=Array.isArray(KIRANA_APP_STATE?.CU)?KIRANA_APP_STATE.CU:[];
 const KIRANA_ROLE_MAP={owner:"Owner",cashier:"Cashier",stock_manager:"Stock Manager",delivery:"Delivery"};
 const originalEnter=window.enter,originalSetRole=window.setRole,originalGo=window.go;
 async function kiranaApi(path,body,adminCall,method){
@@ -883,6 +885,7 @@ function kiranaShowWorkspaceError(error){
  box.style.display="flex";
 }
 async function kiranaFetchShopData(){
+ if(!KIRANA_APP_STATE||!KIRANA_APP_STATE.S||!Array.isArray(KIRANA_APP_STATE.PR)||!Array.isArray(KIRANA_APP_STATE.CU))throw new Error("App data did not initialize. Refresh the page and try again.");
  const data=await kiranaApi("shop-data",null,false,"GET");
  if(!data||!data.membership||!data.shop)throw new Error("The server did not return your shop membership and shop details.");
  if(!KIRANA_ROLE_MAP[data.membership.role])throw new Error("Unsupported account role: "+String(data.membership.role||"missing"));
