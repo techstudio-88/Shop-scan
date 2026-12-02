@@ -908,10 +908,10 @@ async function kiranaOpenWorkspace(){
  let data;
  try{data=await kiranaFetchShopData()}
  catch(e){
-  console.error("KiranaOS shop-data fetch failed:",e);
   kiranaShowAuth();
   const error=document.getElementById("loginError");
   if(error)error.textContent=e.message||"Unable to load shop data. Please retry.";
+  console.error("KiranaOS shop-data fetch failed:",e);
   return;
  }
  try{kiranaRenderWorkspace(data)}
@@ -921,7 +921,7 @@ document.getElementById("shopLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=document.getElementById("loginSubmit");b.disabled=true;b.textContent="Signing in…";
  try{const uname=document.getElementById("loginUsername").value.trim().toLowerCase(),pwd=document.getElementById("loginPassword").value;
  const {data,error}=await kiranaClient.auth.signInWithPassword({email:uname+"@login.kiranaos.app",password:pwd});if(error)throw error;KIRANA_USER=data.user;await kiranaOpenWorkspace()}
- catch(err){console.error("KiranaOS sign-in failed:",err);kiranaShowAuth();document.getElementById("loginError").textContent=err.message||"Unable to sign in."}
+ catch(err){kiranaShowAuth();document.getElementById("loginError").textContent=err.message||"Unable to sign in.";console.error("KiranaOS sign-in failed:",err)}
  finally{b.disabled=false;b.textContent="Sign in securely"}
 });
 document.addEventListener("click",()=>kiranaQueueSave(),true);document.addEventListener("change",()=>kiranaQueueSave(),true);
