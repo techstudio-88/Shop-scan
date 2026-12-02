@@ -960,4 +960,27 @@ async function kiranaRequestNotificationPermission(){
 }
 </script>
 
+
+<script>
+const KIRANA_VAPID_PUBLIC_KEY="";
+function kiranaBase64UrlBytes(value){
+ const pad="=".repeat((4-value.length%4)%4),raw=atob((value+pad).replace(/-/g,"+").replace(/_/g,"/"));
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+window.kiranaRequestNotificationPermission=async function(){
+ if(!("Notification" in window)||!("serviceWorker" in navigator)){toast("This browser does not support web push","alert",0);return}
+ const permission=await Notification.requestPermission();
+ const el=document.getElementById("pushPermissionState");
+ if(permission!=="granted"){if(el)el.textContent="Permission: "+permission;return}
+ if(!KIRANA_VAPID_PUBLIC_KEY){if(el)el.textContent="Permission granted. Background push is waiting for VAPID keys in Supabase and the public key in this app.";return}
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  const subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:kiranaBase64UrlBytes(KIRANA_VAPID_PUBLIC_KEY)});
+  await kiranaApi("push-subscription",{subscription:subscription.toJSON()});
+  if(el)el.textContent="Background notifications enabled on this device.";
+  toast("Push notifications enabled","check",0);
+ }catch(e){if(el)el.textContent="Could not enable push: "+e.message}
+};
+</script>
+
 </body></html>
