@@ -1102,6 +1102,7 @@ window.kiranaRequestNotificationPermission=async function(){
 <script>
 (function(){
  const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+ try{const gone=JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]");for(let i=PR.length-1;i>=0;i--)if(gone.includes(String(PR[i].bc)))PR.splice(i,1)}catch(e){}
  let installPrompt=null,installed=false;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function wall(){
@@ -1126,6 +1127,7 @@ window.kiranaRequestNotificationPermission=async function(){
  window.enterDemo=function(){if(!standalone()){wall();return}return oldDemo.apply(this,arguments)};
  if(!standalone())wall();
  window.addEventListener("pageshow",()=>{if(!standalone())wall()});
+ window.addEventListener("online",()=>{setTimeout(()=>{try{if(typeof kiranaSaveShop==="function")kiranaSaveShop().catch(()=>{})}catch(e){}},1200)});
  function compress(file){return new Promise((resolve,reject)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const sc=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?resolve(b):reject(Error("Image compression failed")),"image/webp",.78)};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Could not read image"))};im.src=u})}
  async function photo(file){
   const blob=await compress(file);
@@ -1138,7 +1140,7 @@ window.kiranaRequestNotificationPermission=async function(){
   return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});
  }
  function persist(){
-  try{PR.forEach(p=>{if(p&&p.bc)saveCustomPR(p)})}catch(e){}
+  try{localStorage.setItem("kirana_custom_pr",JSON.stringify(PR))}catch(e){}
   try{kiranaQueueSave&&kiranaQueueSave()}catch(e){}
   try{if(typeof kiranaSaveShop==="function")kiranaSaveShop().catch(e=>console.warn("Catalogue sync:",e.message))}catch(e){}
  }
@@ -1153,12 +1155,13 @@ window.kiranaRequestNotificationPermission=async function(){
   if(file){try{if(status)status.textContent="Compressing and uploading photo…";img=await photo(file)}catch(e){if(status)status.textContent="Photo upload failed: "+e.message;return toast("Photo upload failed: "+e.message,"alert",0)}}
   const old=index>=0?PR[index]:null,item={...(old||{}),n,brand,p:price,u:unit,st:unit==="kg"?Math.round(stock*1000):stock,mn:unit==="kg"?Math.round(min*1000):min,c:category,co:cost,ex:old?.ex??180,bc,img:img||old?.img||""};
   if(index>=0)PR[index]=item;else PR.push(item);
+  try{const gone=JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]").filter(x=>x!==bc);localStorage.setItem("kirana_deleted_pr",JSON.stringify(gone))}catch(e){}
   persist();toast(index>=0?"Product updated":"Product saved","check",0);go("Products & Rates",1);
  };
  window.kiranaDeleteProduct=function(i){
   if(ROLE!=="Owner")return toast("Only the owner can remove products","alert",0);
   const p=PR[i];if(!p||!confirm("Remove "+p.n+" from the active catalogue? Past bills remain unchanged."))return;
-  PR.splice(i,1);persist();go("Products & Rates",1);toast("Product removed","check",0);
+  const gone=JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]");if(!gone.includes(String(p.bc)))gone.push(String(p.bc));localStorage.setItem("kirana_deleted_pr",JSON.stringify(gone));PR.splice(i,1);persist();go("Products & Rates",1);toast("Product removed","check",0);
  };
  window.kiranaCaptureProductBarcode=function(){scanM({mode:"pick",onCode:c=>{const e=document.getElementById("kpBarcode");if(e)e.value=c;toast("Barcode captured: "+c,"barcode",0)}})};
  const oldAdd=window.addProd;
