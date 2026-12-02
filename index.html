@@ -1117,11 +1117,13 @@ window.kiranaRequestNotificationPermission=async function(){
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function wall(){
   if(standalone()||installed)return;
+  try{if(localStorage.getItem("kirana_install_prompt_dismissed")==="1")return}catch(e){}
   let el=document.getElementById("kiranaInstallWall");
   if(!el){
    el=document.createElement("div");el.id="kiranaInstallWall";
-   el.innerHTML='<div class="kiw-card"><div class="kiw-logo">▦</div><span class="pill g">KiranaOS app</span><h2>Install KiranaOS to open your shop</h2><p>For secure billing, barcode scanning, inventory and offline work, open KiranaOS from the installed app.</p><button id="kiwInstall" class="btn gr w">↓ Download / Install app</button><button id="kiwHow" class="btn g w mt">How to install</button><p class="kiw-note" id="kiwNote">Install the app, then open it from your home screen. Your shop login will be available inside the app.</p></div>';
+   el.innerHTML='<div class="kiw-card"><button type="button" class="kiw-close" id="kiwClose" aria-label="Close install prompt" title="Continue in browser">×</button><div class="kiw-logo">▦</div><span class="pill g">KiranaOS app</span><h2>Install KiranaOS for quick access</h2><p>You can also continue using KiranaOS directly in your web browser. Installation is optional.</p><button id="kiwInstall" class="btn gr w">↓ Download / Install app</button><button id="kiwHow" class="btn g w mt">How to install</button><p class="kiw-note" id="kiwNote">To use the website now, tap × above. You can install it later from your browser menu.</p></div>';
    document.body.appendChild(el);
+   document.getElementById("kiwClose").onclick=()=>{try{localStorage.setItem("kirana_install_prompt_dismissed","1")}catch(e){}el.style.display="none"};
    document.getElementById("kiwInstall").onclick=async()=>{
     if(installPrompt){installPrompt.prompt();const c=await installPrompt.userChoice;installPrompt=null;if(c.outcome==="accepted")document.getElementById("kiwNote").textContent="Installation started. After installation, open KiranaOS from your home screen.";return}
     document.getElementById("kiwNote").textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?"On iPhone: open this page in Safari → tap Share → Add to Home Screen → Add. Then open the KiranaOS icon.":"Open Chrome menu (⋮) → Install app / Add to Home screen. If already installed, close this tab and open KiranaOS from your home screen.";
@@ -1132,11 +1134,7 @@ window.kiranaRequestNotificationPermission=async function(){
  }
  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;const b=document.getElementById("kiwInstall");if(b)b.textContent="↓ Install KiranaOS";});
  window.addEventListener("appinstalled",()=>{installed=true;const n=document.getElementById("kiwNote");if(n)n.textContent="KiranaOS installed. Close this browser tab and open the app from your home screen.";});
- const oldEnter=window.enter,oldDemo=window.enterDemo;
- window.enter=function(){if(!standalone()){wall();return}return oldEnter.apply(this,arguments)};
- window.enterDemo=function(){if(!standalone()){wall();return}return oldDemo.apply(this,arguments)};
  if(!standalone())wall();
- window.addEventListener("pageshow",()=>{if(!standalone())wall()});
  window.addEventListener("online",()=>{setTimeout(()=>{try{if(typeof kiranaSaveShop==="function")kiranaSaveShop().catch(()=>{})}catch(e){}},1200)});
  function compress(file){return new Promise((resolve,reject)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const sc=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?resolve(b):reject(Error("Image compression failed")),"image/webp",.78)};im.onerror=()=>{URL.revokeObjectURL(u);reject(Error("Could not read image"))};im.src=u})}
  async function photo(file){
@@ -1185,8 +1183,9 @@ window.kiranaRequestNotificationPermission=async function(){
 })();
 </script>
 <style>
-#kiranaInstallWall{position:fixed;inset:0;z-index:1000000;background:rgba(7,24,18,.92);backdrop-filter:blur(14px);display:none;align-items:center;justify-content:center;padding:20px}
-.kiw-card{width:min(440px,100%);background:#fff;border-radius:26px;padding:26px;color:#15372c;box-shadow:0 28px 90px #0006;text-align:center}
+#kiranaInstallWall{position:fixed;inset:0;z-index:1000000;background:rgba(7,24,18,.82);backdrop-filter:blur(14px);display:none;align-items:center;justify-content:center;padding:20px}
+.kiw-card{position:relative;width:min(440px,100%);background:#fff;border-radius:26px;padding:26px;color:#15372c;box-shadow:0 28px 90px #0006;text-align:center}
+.kiw-close{position:absolute;right:12px;top:12px;width:38px;height:38px;border:0;border-radius:50%;background:#edf3ef;color:#15372c;font-size:25px;line-height:1;cursor:pointer}.kiw-close:focus-visible{outline:3px solid #16845c;outline-offset:2px}
 .kiw-logo{width:64px;height:64px;border-radius:20px;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(135deg,#0b3d2e,#16845c);color:#fff;font-size:34px}
 .kiw-card h2{font-size:25px;line-height:1.15;margin:12px 0}.kiw-card p{color:#63746d;font-size:13px}.kiw-note{padding:12px;border-radius:14px;background:#eef7f1}
 </style>
