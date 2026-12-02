@@ -168,7 +168,7 @@ const notes=n=>{const o=[];[2000,500,200,100,50,20,10].forEach(d=>{const c=Math.
 /* ===== data ===== */
 const PR=[["Maggi 70g",14,"pc",120,40,"Packaged",11,180,"8901058000290"],["Parle-G Biscuit",10,"pc",200,60,"Packaged",8,90,"8901719101021"],["Lifebuoy Sabun",38,"pc",45,20,"Home",30,720,"8901030000010"],["Tata Chai patti 250g",52,"pc",30,25,"Beverages",43,365,"8901052000012"],["Colgate 100g",95,"pc",24,15,"Home",80,540,"8901314000019"],["Fortune Oil 1L",165,"pc",18,20,"Staples",148,300,"8906007000017"],["Aashirvaad Atta 5kg",245,"pc",12,10,"Staples",220,120,"8901725000011"],["Amul Milk 500ml",30,"pc",40,30,"Dairy",27,2,"8901262000017"],["Haldiram Namkeen",20,"pc",80,30,"Snacks",15,150,"8904004000016"],["Thums Up 750ml",40,"pc",36,20,"Beverages",34,200,"8901764000010"],["Daal",160,"kg",42000,10000,"Loose",132,200,"LOOSE-DAAL"],["Chawal",60,"kg",90000,20000,"Loose",48,300,"LOOSE-CHAWAL"],["Cheeni",48,"kg",65000,20000,"Loose",41,300,"LOOSE-CHEENI"],["Masale",400,"kg",6000,2000,"Loose",320,180,"LOOSE-MASALE"],["Curd 400g",28,"pc",14,15,"Dairy",24,5,"8901262000024"]].map(a=>({n:a[0],p:a[1],u:a[2],st:a[3],mn:a[4],c:a[5],co:a[6],ex:a[7],bc:a[8]}));
 /* Custom products are loaded only from the authenticated shop workspace, never from a shared browser key. */
-function saveCustomPR(item){try{const arr=JSON.parse(localStorage.getItem("kirana_custom_pr")||"[]");if(Array.isArray(arr)&&!arr.some(x=>x.bc===item.bc)){arr.push(item);localStorage.setItem("kirana_custom_pr",JSON.stringify(arr))}}catch(e){}}
+function saveCustomPR(item){try{const arr=JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_custom_pr"))||"[]");if(Array.isArray(arr)&&!arr.some(x=>x.bc===item.bc)){arr.push(item);localStorage.setItem(kiranaStorageKey("kirana_custom_pr"),JSON.stringify(arr))}}catch(e){}}
 const CU=[["Sharma ji","919810001001",1240,3000,"2 days ago"],["Anita Verma","919810001002",640,2000,"Today"],["Gupta Uncle","919810001003",2860,3000,"9 days ago"],["Pooja Didi","919810001004",0,1500,"Yesterday"],["Rakesh Bhai","919810001005",980,2500,"5 days ago"],["Mrs. Kapoor","919810001006",420,2000,"3 days ago"],["Neha Singh","919810001007",3150,3000,"14 days ago"],["Vikram Auto","919810001008",150,1000,"Today"]].map(a=>({n:a[0],ph:a[1],bal:a[2],lim:a[3],last:a[4],pts:Math.round(a[2]/10)+80}));
 const S={noti:[],feed:[],sales:48620,profit:7340,nb:128,pay:{UPI:22400,Cash:17820,Khata:8400},cart:[],hold:[],disc:0,cu:-1,ccart:[],cat:"All",q:"",tab:"upi",
 bills:[["B-1041","09:12","Walk-in",182,"UPI","Rekha"],["B-1042","09:25","Sharma ji",640,"Khata","Rekha"],["B-1043","09:41","Walk-in",96,"Cash","Rekha"],["B-1044","10:02","Anita Verma",420,"UPI","Rekha"],["B-1045","10:18","Walk-in",58,"Cash","Rekha"],["B-1046","10:40","Gupta Uncle",1240,"Khata","Rekha"]].map(b=>({id:b[0],t:b[1],c:b[2],tot:b[3],mode:b[4],by:b[5]})),
@@ -855,7 +855,7 @@ function kiranaCleanFirstShop(){
  PR.splice(0,PR.length);CU.splice(0,CU.length);
  for(const key of Object.keys(S)){if(Array.isArray(S[key]))S[key]=[];else if(typeof S[key]==="number")S[key]=0;else if(S[key]&&typeof S[key]==="object")S[key]={};}
  Object.assign(S,{noti:[],feed:[],sales:0,profit:0,nb:0,pay:{UPI:0,Cash:0,Khata:0},cart:[],hold:[],disc:0,cu:-1,ccart:[],cat:"All",q:"",tab:"upi",bills:[],ord:[],po:[],sup:[],exp:[],appr:[],offers:[],waste:[],returns:[],held:[],star:{},ret:[],rev:[],cod:0,earnD:0,mycart:[],cOrders:[],drawer:{open:0,cashOut:[],counted:""}});
- try{localStorage.removeItem("kirana_custom_pr");localStorage.removeItem("kirana_deleted_pr");localStorage.removeItem("kirana_pending_sales")}catch(e){}
+ try{localStorage.removeItem(kiranaStorageKey("kirana_custom_pr"));localStorage.removeItem(kiranaStorageKey("kirana_deleted_pr"));localStorage.removeItem(kiranaStorageKey("kirana_pending_sales"))}catch(e){}
 }
 async function kiranaSaveShop(){if(!KIRANA_USER||KIRANA_DEMO||KIRANA_SAVE_BUSY)return;KIRANA_SAVE_BUSY=true;try{await kiranaApi("shop-data",{state:{S:S,PR:PR,CU:CU}})}catch(e){console.warn("KiranaOS sync:",e.message)}finally{KIRANA_SAVE_BUSY=false}}
 function kiranaQueueSave(){if(!KIRANA_USER||KIRANA_DEMO)return;clearTimeout(KIRANA_SAVE_TIMER);KIRANA_SAVE_TIMER=setTimeout(kiranaSaveShop,1200)}
@@ -1001,7 +1001,7 @@ window.kiranaRequestNotificationPermission=async function(){
  const oldSave=kiranaSaveShop;
  kiranaSaveShop=async function(){
   if(!live())return oldSave();
-  try{await kiranaApi("catalog-sync",{products:PR,customers:CU,deleted_barcodes:JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]")})}catch(e){console.warn("Catalogue sync pending:",e.message)}
+  try{await kiranaApi("catalog-sync",{products:PR,customers:CU,deleted_barcodes:JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_deleted_pr"))||"[]")})}catch(e){console.warn("Catalogue sync pending:",e.message)}
   return oldSave();
  };
  const originalDone=done;
@@ -1036,8 +1036,8 @@ window.kiranaRequestNotificationPermission=async function(){
     await kiranaApi("create-sale",payload);window._kiranaSaleKey=null;window._kiranaSaleInvoice=null;
    }catch(e){
     if(e.message!=="OFFLINE_QUEUE"&&navigator.onLine){toast("Sale not saved: "+e.message,"alert",0);return}
-    let pending=[];try{pending=JSON.parse(localStorage.getItem("kirana_pending_sales")||"[]")}catch{}
-    pending.push(payload);localStorage.setItem("kirana_pending_sales",JSON.stringify(pending));window._kiranaSaleKey=null;window._kiranaSaleInvoice=null;
+    let pending=[];try{pending=JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_pending_sales"))||"[]")}catch{}
+    pending.push(payload);localStorage.setItem(kiranaStorageKey("kirana_pending_sales"),JSON.stringify(pending));window._kiranaSaleKey=null;window._kiranaSaleInvoice=null;
     toast("Offline sale saved on this device. It will sync when internet returns.","cloud-off",0);
    }
    const result=originalDone(mode);kiranaQueueSave();return result;
@@ -1045,14 +1045,14 @@ window.kiranaRequestNotificationPermission=async function(){
  };
  window.kiranaFlushOfflineSales=async function(){
   if(!live()||!navigator.onLine)return;
-  let pending=[];try{pending=JSON.parse(localStorage.getItem("kirana_pending_sales")||"[]")}catch{}
+  let pending=[];try{pending=JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_pending_sales"))||"[]")}catch{}
   if(!pending.length)return;
   const remaining=[];
   for(const sale of pending){
    try{await kiranaApi("catalog-sync",{products:PR,customers:CU});await kiranaApi("create-sale",sale)}
    catch(e){remaining.push(sale);console.warn("Offline sale sync:",e.message)}
   }
-  localStorage.setItem("kirana_pending_sales",JSON.stringify(remaining));
+  localStorage.setItem(kiranaStorageKey("kirana_pending_sales"),JSON.stringify(remaining));
   if(!remaining.length)notify("Offline sales synced successfully","check",0);
  };
  window.addEventListener("online",()=>setTimeout(kiranaFlushOfflineSales,1500));
@@ -1110,7 +1110,7 @@ window.kiranaRequestNotificationPermission=async function(){
 <script>
 (function(){
  const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
- try{const gone=JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]");for(let i=PR.length-1;i>=0;i--)if(gone.includes(String(PR[i].bc)))PR.splice(i,1)}catch(e){}
+ try{const gone=JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_deleted_pr"))||"[]");for(let i=PR.length-1;i>=0;i--)if(gone.includes(String(PR[i].bc)))PR.splice(i,1)}catch(e){}
  let installPrompt=null,installed=false;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function wall(){
@@ -1146,7 +1146,7 @@ window.kiranaRequestNotificationPermission=async function(){
   return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});
  }
  function persist(){
-  try{localStorage.setItem("kirana_custom_pr",JSON.stringify(PR))}catch(e){}
+  try{localStorage.setItem(kiranaStorageKey("kirana_custom_pr"),JSON.stringify(PR))}catch(e){}
   try{kiranaQueueSave&&kiranaQueueSave()}catch(e){}
   try{if(typeof kiranaSaveShop==="function")kiranaSaveShop().catch(e=>console.warn("Catalogue sync:",e.message))}catch(e){}
  }
@@ -1161,13 +1161,13 @@ window.kiranaRequestNotificationPermission=async function(){
   if(file){try{if(status)status.textContent="Compressing and uploading photo…";img=await photo(file)}catch(e){if(status)status.textContent="Photo upload failed: "+e.message;return toast("Photo upload failed: "+e.message,"alert",0)}}
   const old=index>=0?PR[index]:null,item={...(old||{}),n,brand,p:price,u:unit,st:unit==="kg"?Math.round(stock*1000):stock,mn:unit==="kg"?Math.round(min*1000):min,c:category,co:cost,ex:old?.ex??180,bc,img:img||old?.img||""};
   if(index>=0)PR[index]=item;else PR.push(item);
-  try{const gone=JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]").filter(x=>x!==bc);localStorage.setItem("kirana_deleted_pr",JSON.stringify(gone))}catch(e){}
+  try{const gone=JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_deleted_pr"))||"[]").filter(x=>x!==bc);localStorage.setItem(kiranaStorageKey("kirana_deleted_pr"),JSON.stringify(gone))}catch(e){}
   persist();toast(index>=0?"Product updated":"Product saved","check",0);go("Products & Rates",1);
  };
  window.kiranaDeleteProduct=function(i){
   if(ROLE!=="Owner")return toast("Only the owner can remove products","alert",0);
   const p=PR[i];if(!p||!confirm("Remove "+p.n+" from the active catalogue? Past bills remain unchanged."))return;
-  const gone=JSON.parse(localStorage.getItem("kirana_deleted_pr")||"[]");if(!gone.includes(String(p.bc)))gone.push(String(p.bc));localStorage.setItem("kirana_deleted_pr",JSON.stringify(gone));PR.splice(i,1);persist();go("Products & Rates",1);toast("Product removed","check",0);
+  const gone=JSON.parse(localStorage.getItem(kiranaStorageKey("kirana_deleted_pr"))||"[]");if(!gone.includes(String(p.bc)))gone.push(String(p.bc));localStorage.setItem(kiranaStorageKey("kirana_deleted_pr"),JSON.stringify(gone));PR.splice(i,1);persist();go("Products & Rates",1);toast("Product removed","check",0);
  };
  window.kiranaCaptureProductBarcode=function(){scanM({mode:"pick",onCode:c=>{const e=document.getElementById("kpBarcode");if(e)e.value=c;toast("Barcode captured: "+c,"barcode",0)}})};
  const oldAdd=window.addProd;
