@@ -959,7 +959,7 @@ const oldLoadShop=kiranaLoadShop;
 kiranaLoadShop=async function(){await oldLoadShop();kiranaAddLogout()};
 const oldSettings=V.Settings;
 V.Settings=function(){
- return oldSettings()+'<div class="card mt"><h3>Background notifications</h3><p class="m">Allow this device to display notifications. Server push delivery also needs VAPID configuration before it can notify a closed browser.</p><button class="btn g" onclick="kiranaRequestNotificationPermission()">Allow browser notifications</button><div id="pushPermissionState" class="m mt"></div></div>';
+ return oldSettings()+(KIRANA_USER&&!KIRANA_DEMO&&KIRANA_MEMBERSHIP?.role==="owner"?kiranaOwnerResetCard():"")+'<div class="card mt"><h3>Background notifications</h3><p class="m">Allow this device to display notifications. Server push delivery also needs VAPID configuration before it can notify a closed browser.</p><button class="btn g" onclick="kiranaRequestNotificationPermission()">Allow browser notifications</button><div id="pushPermissionState" class="m mt"></div></div>';
 };
 async function kiranaRequestNotificationPermission(){
  if(!("Notification" in window)){toast("This browser does not support notifications","alert",0);return}
@@ -1089,6 +1089,8 @@ window.kiranaRequestNotificationPermission=async function(){
    el.innerHTML='<div class="grid"><div class="card"><div class="m">Revenue</div><b>'+inr(d.revenue)+'</b></div><div class="card"><div class="m">Orders</div><b>'+d.orders+'</b></div><div class="card"><div class="m">Gross profit</div><b>'+inr(d.gross_profit)+'</b></div><div class="card"><div class="m">Expenses</div><b>'+inr(d.expenses)+'</b></div></div><h4>Top products</h4>'+(d.top_products||[]).map(p=>'<div class="li"><span class="gr1">'+p.name+' · '+p.qty+'</span><b>'+inr(p.revenue)+'</b></div>').join("")+'<h4>Low stock</h4>'+((d.low_stock||[]).map(p=>'<div class="li"><span class="gr1">'+p.name+'</span><b class="dn">'+p.stock_qty+'</b></div>').join("")||'<p class="m">No low-stock items</p>')+'<h4>Expiring in 30 days</h4>'+((d.expiring_batches||[]).map(b=>'<div class="li"><span class="gr1">'+(b.products?.name||"Product")+' · '+(b.batch_code||"Batch")+'</span><b class="dn">'+b.expiry_date+'</b></div>').join("")||'<p class="m">No upcoming expiry batches</p>');
   }catch(e){el.textContent="Report unavailable: "+e.message}
  };
+ window.kiranaOwnerResetCard=function(){return '<div class="card mt" style="border:1px solid #dc7777"><span class="pill r">Danger zone</span><h3>Reset shop data</h3><p class="m">Clear your shop’s bills, sales, products, stock, customers, khata, expenses and reports. Your shop profile, owner login and staff credentials will stay active.</p><button class="btn d" onclick="kiranaOwnerResetShop()">Reset my shop data</button></div>'};
+ window.kiranaOwnerResetShop=async function(){const name=KIRANA_SHOP?.name||"your shop";if(!confirm("Reset all business data for "+name+"? This cannot be undone."))return;const typed=prompt("Type your exact shop name to confirm:", "");if(typed!==name)return toast("Reset cancelled. Shop name did not match.","alert",0);try{await kiranaApi("owner-reset-shop",{});await kiranaLoadShop();toast("Your shop data has been reset.","check",0);if(typeof renderApp==="function")renderApp()}catch(e){toast("Reset failed: "+e.message,"alert",0)}};
  window.kiranaCreateBackup=async function(){
   const el=document.getElementById("kiranaBackupStatus");if(el)el.textContent="Creating private shop backup…";
   try{
