@@ -878,7 +878,7 @@ async function kiranaSwitchShop(id){
  await kiranaSaveShop();KIRANA_ACTIVE_SHOP_ID=id;sessionStorage.setItem("kirana_active_shop_"+(KIRANA_USER?.id||""),id);sessionStorage.setItem("kirana_active_shop_id",id);
  await kiranaLoadShop();window.go("Dashboard",1);toast("Switched shop successfully","check",0);
 }
-async function kiranaOpenWorkspace(){try{await kiranaRefreshMyShops();await kiranaLoadShop()}catch(e){document.getElementById("loginError").textContent=e.message;kiranaShowAuth()}}
+async function kiranaOpenWorkspace(){try{await kiranaRefreshMyShops();await kiranaLoadShop()}catch(e){kiranaShowAuth();document.getElementById("loginError").textContent=e.message||"Unable to open workspace."}}
 document.getElementById("shopLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=document.getElementById("loginSubmit");b.disabled=true;b.textContent="Signing in…";
  try{const uname=document.getElementById("loginUsername").value.trim().toLowerCase(),pwd=document.getElementById("loginPassword").value;
