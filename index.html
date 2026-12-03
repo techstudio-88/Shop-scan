@@ -830,14 +830,14 @@ const KIRANA_SUPABASE_URL="https://vwnediywgtibrzttpsxd.supabase.co";
 const KIRANA_SUPABASE_KEY="sb_publishable_0FjfrXXRJ1tRV4BMfuShKQ_jQDRjLF4";
 const KIRANA_API=KIRANA_SUPABASE_URL+"/functions/v1/kirana-api";
 const kiranaClient=window.supabase.createClient(KIRANA_SUPABASE_URL,KIRANA_SUPABASE_KEY);
-let KIRANA_USER=null,KIRANA_MEMBERSHIP=null,KIRANA_SHOP=null,KIRANA_ADMIN_TOKEN=sessionStorage.getItem("kirana_admin_session")||"",KIRANA_DEMO=false,KIRANA_SAVE_BUSY=false,KIRANA_SAVE_TIMER=0;
+let KIRANA_USER=null,KIRANA_MEMBERSHIP=null,KIRANA_SHOP=null,KIRANA_MY_SHOPS=[],KIRANA_ACTIVE_SHOP_ID=sessionStorage.getItem("kirana_active_shop_id")||"",KIRANA_ADMIN_TOKEN=sessionStorage.getItem("kirana_admin_session")||"",KIRANA_DEMO=false,KIRANA_SAVE_BUSY=false,KIRANA_SAVE_TIMER=0;
 function kiranaStorageKey(name){const scope=KIRANA_DEMO?"demo":(KIRANA_SHOP?.id||KIRANA_MEMBERSHIP?.shop_id||KIRANA_USER?.id||"anonymous");return name+"_"+String(scope).replace(/[^a-zA-Z0-9_-]/g,"_")}
 const KIRANA_ROLE_MAP={owner:"Owner",cashier:"Cashier",stock_manager:"Stock Manager",delivery:"Delivery"};
 const originalEnter=window.enter,originalSetRole=window.setRole,originalGo=window.go;
 async function kiranaApi(path,body,adminCall,method){
  const h={"Content-Type":"application/json","apikey":KIRANA_SUPABASE_KEY};const {data:{session}}=await kiranaClient.auth.getSession();
  if(session&&session.access_token)h.Authorization="Bearer "+session.access_token;
- if(adminCall&&KIRANA_ADMIN_TOKEN)h["x-admin-token"]=KIRANA_ADMIN_TOKEN;
+ if(adminCall&&KIRANA_ADMIN_TOKEN)h["x-admin-token"]=KIRANA_ADMIN_TOKEN;if(KIRANA_USER&&KIRANA_ACTIVE_SHOP_ID)h["x-shop-id"]=KIRANA_ACTIVE_SHOP_ID;
  const r=await fetch(KIRANA_API+"/"+path,{method:method||"POST",headers:h,body:method==="GET"?undefined:JSON.stringify(body||{})});
  const j=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok)throw new Error(j.error||"Request failed");return j;
 }
@@ -867,17 +867,28 @@ async function kiranaLoadShop(){
  window.setRole(role);
  if(role==="Owner")window.go("Team Access",1);
 }
-async function kiranaOpenWorkspace(){try{await kiranaLoadShop()}catch(e){document.getElementById("loginError").textContent=e.message;kiranaShowAuth()}}
+async function kiranaRefreshMyShops(){
+ const data=await kiranaApi("my-shops",null,false,"GET");KIRANA_MY_SHOPS=data.shops||[];
+ const saved=sessionStorage.getItem("kirana_active_shop_"+(KIRANA_USER?.id||""));
+ if(!KIRANA_MY_SHOPS.some(x=>x.shop_id===KIRANA_ACTIVE_SHOP_ID))KIRANA_ACTIVE_SHOP_ID=KIRANA_MY_SHOPS.some(x=>x.shop_id===saved)?saved:(KIRANA_MY_SHOPS[0]?.shop_id||"");
+ if(KIRANA_ACTIVE_SHOP_ID)sessionStorage.setItem("kirana_active_shop_id",KIRANA_ACTIVE_SHOP_ID);
+}
+async function kiranaSwitchShop(id){
+ if(!id||id===KIRANA_ACTIVE_SHOP_ID)return;
+ await kiranaSaveShop();KIRANA_ACTIVE_SHOP_ID=id;sessionStorage.setItem("kirana_active_shop_"+(KIRANA_USER?.id||""),id);sessionStorage.setItem("kirana_active_shop_id",id);
+ await kiranaLoadShop();window.go("Dashboard",1);toast("Switched shop successfully","check",0);
+}
+async function kiranaOpenWorkspace(){try{await kiranaRefreshMyShops();await kiranaLoadShop()}catch(e){document.getElementById("loginError").textContent=e.message;kiranaShowAuth()}}
 document.getElementById("shopLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=document.getElementById("loginSubmit");b.disabled=true;b.textContent="Signing in…";
  try{const uname=document.getElementById("loginUsername").value.trim().toLowerCase(),pwd=document.getElementById("loginPassword").value;
- const {data,error}=await kiranaClient.auth.signInWithPassword({email:uname+"@login.kiranaos.app",password:pwd});if(error)throw error;KIRANA_USER=data.user;await kiranaOpenWorkspace()}
+ const {data,error}=await kiranaClient.auth.signInWithPassword({email:uname+"@login.kiranaos.app",password:pwd});if(error)throw error;KIRANA_USER=data.user;KIRANA_ACTIVE_SHOP_ID="";await kiranaOpenWorkspace()}
  catch(err){document.getElementById("loginError").textContent=err.message||"Unable to sign in."}
  finally{b.disabled=false;b.textContent="Sign in securely"}
 });
 document.addEventListener("click",()=>kiranaQueueSave(),true);document.addEventListener("change",()=>kiranaQueueSave(),true);
 window.addEventListener("pagehide",()=>{if(KIRANA_USER&&!KIRANA_DEMO)kiranaSaveShop()});
-async function kiranaLogout(){await kiranaClient.auth.signOut();KIRANA_USER=null;KIRANA_MEMBERSHIP=null;KIRANA_SHOP=null;location.href="/"}
+async function kiranaLogout(){await kiranaClient.auth.signOut();KIRANA_USER=null;KIRANA_MEMBERSHIP=null;KIRANA_SHOP=null;KIRANA_MY_SHOPS=[];KIRANA_ACTIVE_SHOP_ID="";location.href="/"}
 ROLES.Owner.nav.push(["Team Access","users","Team"]);
 V["Team Access"]=()=>'<div class="hero g"><span class="pill">Owner controls</span><h2>Manage your team</h2><p class="m" style="color:#e6fff4">Create, review and remove staff logins.</p></div><div class="two" style="margin-top:0"><div class="card"><h3>Create staff login</h3><div class="authfield"><label>Staff name</label><input id="staffName" class="in" placeholder="e.g. Rahul"></div><div class="authfield"><label>Role</label><select id="staffRole" class="in"><option value="cashier">Cashier</option><option value="stock_manager">Stock Manager</option><option value="delivery">Delivery</option></select></div><button class="btn gr w" onclick="kiranaCreateStaff()">Generate staff credentials</button><div id="staffCredentialResult"></div></div><div class="card"><h3>Team access</h3><div class="m">Deleting a staff login revokes access immediately.</div><div id="teamList" class="mt">Loading team…</div></div></div>';
 async function kiranaCreateStaff(){
@@ -959,8 +970,21 @@ const oldLoadShop=kiranaLoadShop;
 kiranaLoadShop=async function(){await oldLoadShop();kiranaAddLogout()};
 const oldSettings=V.Settings;
 V.Settings=function(){
- return oldSettings()+(KIRANA_USER&&!KIRANA_DEMO&&KIRANA_MEMBERSHIP?.role==="owner"?kiranaOwnerResetCard():"")+'<div class="card mt"><h3>Background notifications</h3><p class="m">Allow this device to display notifications. Server push delivery also needs VAPID configuration before it can notify a closed browser.</p><button class="btn g" onclick="kiranaRequestNotificationPermission()">Allow browser notifications</button><div id="pushPermissionState" class="m mt"></div></div>';
+ return oldSettings()+(KIRANA_USER&&!KIRANA_DEMO&&KIRANA_MEMBERSHIP?.role==="owner"?kiranaMultiShopCard()+kiranaOwnerResetCard():"")+'<div class="card mt"><h3>Background notifications</h3><p class="m">Allow this device to display notifications. Server push delivery also needs VAPID configuration before it can notify a closed browser.</p><button class="btn g" onclick="kiranaRequestNotificationPermission()">Allow browser notifications</button><div id="pushPermissionState" class="m mt"></div></div>';
 };
+function kiranaMultiShopCard(){
+ const opts=KIRANA_MY_SHOPS.map(x=>'<option value="'+x.shop_id+'" '+(x.shop_id===KIRANA_ACTIVE_SHOP_ID?'selected':'')+'>'+String(x.shops?.name||'Shop').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+' · '+String(x.shops?.location||'')+'</option>').join('');
+ return '<div class="card mt"><span class="pill g">Multi-shop / branches</span><h3>Manage your branches</h3><p class="m">One owner login, separate data and staff for every branch. Switch branches below.</p><div class="frm"><select class="in" id="kiranaBranchSelect" onchange="kiranaSwitchShop(this.value)">'+opts+'</select></div><div class="chips"><button class="btn g" onclick="kiranaLoadBranchSummary()">View all-branch summary</button></div><div id="kiranaBranchSummary" class="m mt"></div><div class="divider"></div><h3>Add a new branch</h3><div class="frm"><input class="in" id="kiranaBranchName" placeholder="Branch name"><input class="in" id="kiranaBranchLocation" placeholder="Branch address / city"><input class="in" id="kiranaBranchUpi" placeholder="Branch UPI ID (optional)"></div><button class="btn gr" onclick="kiranaCreateBranch()">+ Create branch</button><div id="kiranaBranchCreateStatus" class="m mt"></div></div>';
+}
+async function kiranaCreateBranch(){
+ const name=document.getElementById("kiranaBranchName")?.value.trim(),location=document.getElementById("kiranaBranchLocation")?.value.trim(),upi=document.getElementById("kiranaBranchUpi")?.value.trim()||KIRANA_SHOP?.upi_id;
+ const el=document.getElementById("kiranaBranchCreateStatus");if(!name||!location){if(el)el.textContent="Enter branch name and location.";return}
+ try{const r=await kiranaApi("owner-create-branch",{shop_name:name,location,upi_id:upi});await kiranaRefreshMyShops();if(el)el.textContent="Branch created. Switching to "+r.shop.name+"…";await kiranaSwitchShop(r.shop.id)}catch(e){if(el)el.textContent="Could not create branch: "+e.message}
+}
+async function kiranaLoadBranchSummary(){
+ const el=document.getElementById("kiranaBranchSummary");if(el)el.textContent="Loading branch totals…";
+ try{const r=await kiranaApi("owner-branch-summary",null,false,"GET");if(el)el.innerHTML=(r.branches||[]).map(b=>'<div class="li"><span><b>'+b.name+'</b><small class="m" style="display:block">'+b.location+'</small></span><span><b>'+inr(b.sales_total)+'</b><small class="m" style="display:block">'+b.bills+' bills</small></span></div>').join('')||'No branches found.'}catch(e){if(el)el.textContent=e.message}
+}
 async function kiranaRequestNotificationPermission(){
  if(!("Notification" in window)){toast("This browser does not support notifications","alert",0);return}
  const permission=await Notification.requestPermission();
