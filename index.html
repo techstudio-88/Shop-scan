@@ -826,6 +826,21 @@ hyd();setRole("Owner");
  </div>
 </div></div>
 <script>
+/* KIRANA_ADMIN_ROUTE_EARLY: reveal the admin gate before the main app bootstrap.
+   This keeps the admin route available even if unrelated startup code fails. */
+(function(){
+  let path = location.pathname || "/";
+  try { path = decodeURIComponent(path); } catch (_) {}
+  path = path.replace(/\\/+$/, "").toLowerCase();
+  if (path !== "/admin" && path !== "/yug@admin") return;
+  document.documentElement.setAttribute("data-kirana-route", "admin");
+  const hide = id => { const el=document.getElementById(id); if(el) el.style.setProperty("display","none","important"); };
+  hide("land"); hide("app"); hide("authGate");
+  const gate=document.getElementById("adminGate");
+  if(gate) gate.style.setProperty("display","block","important");
+})();
+</script>
+<script>
 const KIRANA_SUPABASE_URL="https://vwnediywgtibrzttpsxd.supabase.co";
 const KIRANA_SUPABASE_KEY="sb_publishable_0FjfrXXRJ1tRV4BMfuShKQ_jQDRjLF4";
 const KIRANA_API=KIRANA_SUPABASE_URL+"/functions/v1/kirana-api";
